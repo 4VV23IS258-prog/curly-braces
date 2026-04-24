@@ -45,7 +45,11 @@ def setup_native_host(extension_id):
     
     # Update paths
     if sys.platform == "win32":
-        manifest["path"] = str(current_dir / "privacy_analyzer.py")
+        # On Windows, use python.exe with the script as an argument
+        python_exe = sys.executable
+        script_path = str(current_dir / "privacy_analyzer.py")
+        manifest["path"] = python_exe
+        manifest["arguments"] = [script_path]
     else:
         manifest["path"] = str(current_dir / "privacy_analyzer.py")
         # Make script executable on Unix systems

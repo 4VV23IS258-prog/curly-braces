@@ -1612,7 +1612,10 @@ function renderPrivacyOverlay({ status, bullets = [], policyUrl = "", error = ""
   }).join("");
 
   const policyLinkHtml = policyUrl
-    ? `<a class="policy-link" href="${escapeHtml(policyUrl)}" target="_blank" rel="noopener noreferrer">View full policy ↗</a>`
+    ? `<div class="policy-actions">
+         <a class="policy-link" href="${escapeHtml(policyUrl)}" target="_blank" rel="noopener noreferrer">View full policy ↗</a>
+         <button class="view-policy-btn" onclick="window.open('${escapeHtml(policyUrl)}', '_blank')">View Policy</button>
+       </div>`
     : "";
 
   const footerBadgeText = isDomainInsights ? "AI insights" : `${bullets.length} point${bullets.length !== 1 ? "s" : ""}`;
@@ -1792,6 +1795,11 @@ function renderPrivacyOverlay({ status, bullets = [], policyUrl = "", error = ""
         justify-content: space-between;
         gap: 8px;
       }
+      .policy-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
       .policy-link {
         font-size: 11px;
         color: #58a6ff;
@@ -1800,6 +1808,25 @@ function renderPrivacyOverlay({ status, bullets = [], policyUrl = "", error = ""
         transition: opacity 0.15s;
       }
       .policy-link:hover { opacity: 1; text-decoration: underline; }
+      .view-policy-btn {
+        background: linear-gradient(135deg, #1f6feb, #58a6ff);
+        border: 1px solid rgba(88,166,255,0.3);
+        border-radius: 6px;
+        color: #f0f6fc;
+        font-size: 11px;
+        font-weight: 600;
+        padding: 4px 10px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        text-decoration: none;
+        display: inline-block;
+      }
+      .view-policy-btn:hover {
+        background: linear-gradient(135deg, #2563eb, #60a5fa);
+        border-color: rgba(88,166,255,0.5);
+        transform: translateY(-1px);
+        box-shadow: 0 2px 8px rgba(88,166,255,0.3);
+      }
       .badge {
         font-size: 10px;
         padding: 2px 7px;

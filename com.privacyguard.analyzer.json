@@ -1,9 +1,12 @@
 {
   "name": "com.privacyguard.analyzer",
   "description": "Privacy Policy Analyzer for Privacy Guard Extension",
-  "path": "privacy_analyzer.py",
+  "path": "C:\\Users\\sumuk\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
   "type": "stdio",
   "allowed_origins": [
-    "chrome-extension://EXTENSION_ID_PLACEHOLDER/"
+    "chrome-extension://ibodoahokemaglafpnjbceelgbgfgnhk/"
+  ],
+  "arguments": [
+    "C:\\Users\\sumuk\\OneDrive\\Desktop\\Sensitive Data\\chrome extension\\privacy_analyzer.py"
   ]
 }
