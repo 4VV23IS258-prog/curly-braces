@@ -1,3 +1,50 @@
+// ─── Native messaging for fast Python backend ────────────────────────────────
+
+/**
+ * Use Python native messaging host for fast privacy analysis
+ */
+async function analyzePrivacyWithPython(pageUrl) {
+  try {
+    // Get API key from storage
+    const { geminiApiKey } = await chrome.storage.local.get({ geminiApiKey: "" });
+    
+    return new Promise((resolve, reject) => {
+      const port = chrome.runtime.connectNative('com.privacyguard.analyzer');
+      
+      port.onMessage.addListener((response) => {
+        port.disconnect();
+        if (response.success) {
+          resolve({
+            ok: true,
+            policyUrl: response.policy_url,
+            bullets: response.bullets,
+            isDomainInsights: response.source === 'domain_insights'
+          });
+        } else {
+          reject(new Error(response.error || 'Python backend failed'));
+        }
+      });
+      
+      port.onDisconnect.addListener(() => {
+        if (chrome.runtime.lastError) {
+          reject(new Error(`Native messaging failed: ${chrome.runtime.lastError.message}`));
+        } else {
+          reject(new Error('Native messaging disconnected unexpectedly'));
+        }
+      });
+      
+      // Send analysis request
+      port.postMessage({
+        action: 'analyze_privacy',
+        url: pageUrl,
+        api_key: geminiApiKey || null
+      });
+    });
+  } catch (error) {
+    throw new Error(`Native messaging error: ${error.message}`);
+  }
+}
+
 // ─── Badge animation ────────────────────────────────────────────────────────
 
 const badgeState = {
@@ -534,68 +581,78 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     (async () => {
       try {
-        const settings = await chrome.storage.local.get({ aiSummaryEnabled: true });
-        
-        // Start both operations simultaneously
-        const policyPromise = discoverPrivacyPolicyUrl(pageUrl);
-        const domainInsightsPromise = settings.aiSummaryEnabled 
-          ? getPrivacyInsightsForDomain(new URL(pageUrl).hostname).catch(err => ({ error: err.message }))
-          : Promise.resolve({ error: "AI disabled" });
+        // Try Python native messaging first (much faster)
+        try {
+          const result = await analyzePrivacyWithPython(pageUrl);
+          sendResponse(result);
+          return;
+        } catch (pythonError) {
+          console.warn('Python backend failed, falling back to JavaScript:', pythonError.message);
+          
+          // Fallback to original JavaScript implementation
+          const settings = await chrome.storage.local.get({ aiSummaryEnabled: true });
+          
+          // Start both operations simultaneously
+          const policyPromise = discoverPrivacyPolicyUrl(pageUrl);
+          const domainInsightsPromise = settings.aiSummaryEnabled 
+            ? getPrivacyInsightsForDomain(new URL(pageUrl).hostname).catch(err => ({ error: err.message }))
+            : Promise.resolve({ error: "AI disabled" });
 
-        // Wait for policy discovery first (it's usually faster)
-        const policyUrl = await policyPromise;
-        
-        if (policyUrl) {
-          // Found a policy - fetch and analyze it
-          try {
-            const text = await fetchPolicyText(policyUrl);
-            if (!text || text.length < 100) {
-              // Policy page is empty, fall back to domain insights
+          // Wait for policy discovery first (it's usually faster)
+          const policyUrl = await policyPromise;
+          
+          if (policyUrl) {
+            // Found a policy - fetch and analyze it
+            try {
+              const text = await fetchPolicyText(policyUrl);
+              if (!text || text.length < 100) {
+                // Policy page is empty, fall back to domain insights
+                const domainResult = await domainInsightsPromise;
+                if (domainResult.error) {
+                  sendResponse({ ok: false, error: "Privacy policy page appears to be empty." });
+                  return;
+                }
+                sendResponse({ 
+                  ok: true, 
+                  policyUrl: "", 
+                  bullets: ["🤖 AI-generated insights (empty policy):", ...domainResult],
+                  isDomainInsights: true
+                });
+                return;
+              }
+
+              const bullets = await summarizePolicy(text);
+              sendResponse({ ok: true, policyUrl, bullets });
+              return;
+            } catch (error) {
+              // Policy fetch failed, fall back to domain insights
               const domainResult = await domainInsightsPromise;
               if (domainResult.error) {
-                sendResponse({ ok: false, error: "Privacy policy page appears to be empty." });
+                sendResponse({ ok: false, error: error.message || "Failed to fetch privacy policy." });
                 return;
               }
               sendResponse({ 
                 ok: true, 
                 policyUrl: "", 
-                bullets: ["🤖 AI-generated insights (empty policy):", ...domainResult],
+                bullets: ["🤖 AI-generated insights (policy fetch failed):", ...domainResult],
                 isDomainInsights: true
               });
               return;
             }
-
-            const bullets = await summarizePolicy(text);
-            sendResponse({ ok: true, policyUrl, bullets });
-            return;
-          } catch (error) {
-            // Policy fetch failed, fall back to domain insights
+          } else {
+            // No policy found - use domain insights (which should be ready by now)
             const domainResult = await domainInsightsPromise;
             if (domainResult.error) {
-              sendResponse({ ok: false, error: error.message || "Failed to fetch privacy policy." });
+              sendResponse({ ok: false, error: "No privacy policy found and AI insights unavailable: " + domainResult.error });
               return;
             }
             sendResponse({ 
               ok: true, 
               policyUrl: "", 
-              bullets: ["🤖 AI-generated insights (policy fetch failed):", ...domainResult],
+              bullets: ["🤖 AI-generated insights (no policy found):", ...domainResult],
               isDomainInsights: true
             });
-            return;
           }
-        } else {
-          // No policy found - use domain insights (which should be ready by now)
-          const domainResult = await domainInsightsPromise;
-          if (domainResult.error) {
-            sendResponse({ ok: false, error: "No privacy policy found and AI insights unavailable: " + domainResult.error });
-            return;
-          }
-          sendResponse({ 
-            ok: true, 
-            policyUrl: "", 
-            bullets: ["🤖 AI-generated insights (no policy found):", ...domainResult],
-            isDomainInsights: true
-          });
         }
       } catch (error) {
         sendResponse({ ok: false, error: error.message || "Failed to analyze privacy information." });

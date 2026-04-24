@@ -7,7 +7,8 @@
     "storage",
     "activeTab",
     "clipboardRead",
-    "scripting"
+    "scripting",
+    "nativeMessaging"
   ],
   "host_permissions": [
     "<all_urls>"

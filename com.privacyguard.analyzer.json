@@ -1,0 +1,9 @@
+{
+  "name": "com.privacyguard.analyzer",
+  "description": "Privacy Policy Analyzer for Privacy Guard Extension",
+  "path": "privacy_analyzer.py",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://EXTENSION_ID_PLACEHOLDER/"
+  ]
+}
