@@ -363,6 +363,7 @@ function applyRealtimeHighlight(target) {
 
 async function safeSendMessage(message) {
   if (!isRuntimeAvailable()) {
+    console.error('Chrome runtime not available');
     return null;
   }
   try {
@@ -370,11 +371,15 @@ async function safeSendMessage(message) {
     return await Promise.race([
       chrome.runtime.sendMessage(message),
       new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Message timeout')), 15000)
+        setTimeout(() => reject(new Error('Message timeout')), 10000)
       )
     ]);
   } catch (error) {
     console.error('safeSendMessage error:', error);
+    // Check if it's a context invalidated error
+    if (error.message.includes('context invalidated') || error.message.includes('Extension context')) {
+      console.error('Extension context invalidated - extension may need to be reloaded');
+    }
     return null;
   }
 }
@@ -1861,7 +1866,10 @@ function escapeHtml(str) {
  * Shows a loading overlay immediately, then updates with results.
  */
 async function fetchAndShowPrivacyPolicy(url) {
-  if (!isRuntimeAvailable()) return;
+  if (!isRuntimeAvailable()) {
+    console.error('Extension runtime not available');
+    return;
+  }
   if (privacyOverlayState.loading) return;
 
   privacyOverlayState.loading = true;
@@ -1874,7 +1882,10 @@ async function fetchAndShowPrivacyPolicy(url) {
     const response = await safeSendMessage({ type: "FETCH_PRIVACY_POLICY", url });
 
     if (!response) {
-      renderPrivacyOverlay({ status: "error", error: "Extension context unavailable." });
+      renderPrivacyOverlay({ 
+        status: "error", 
+        error: "Extension context unavailable. Try reloading the extension at chrome://extensions/" 
+      });
       return;
     }
 
@@ -1891,7 +1902,10 @@ async function fetchAndShowPrivacyPolicy(url) {
     });
   } catch (err) {
     console.error('Privacy policy fetch error:', err);
-    renderPrivacyOverlay({ status: "error", error: err.message || "Unexpected error." });
+    renderPrivacyOverlay({ 
+      status: "error", 
+      error: "Extension error. Try reloading the extension at chrome://extensions/" 
+    });
   } finally {
     privacyOverlayState.loading = false;
   }
