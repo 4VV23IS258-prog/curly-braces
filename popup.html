@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PII Protection</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="popup-body">
+    <main class="popup-card">
+      <h1>Hybrid PII Shield</h1>
+
+      <label class="field row">
+        <input id="realtimeToggle" type="checkbox" />
+        <span>Real-time text highlighter</span>
+      </label>
+
+      <label class="field row">
+        <input id="protectionEnabled" type="checkbox" />
+        <span>Enable interception hooks</span>
+      </label>
+
+      <label class="field">
+        <span>Watermark Purpose</span>
+        <input id="watermarkText" type="text" placeholder="For KYC only" />
+      </label>
+
+      <label class="field">
+        <span>Custom Regex (one per line)</span>
+        <textarea id="customRegex" rows="5" placeholder="EMP\\d{6}"></textarea>
+      </label>
+
+      <button id="saveBtn" class="btn-primary">Save Settings</button>
+      <p id="status" class="status"></p>
+    </main>
+
+    <script src="popup.js"></script>
+  </body>
+</html>

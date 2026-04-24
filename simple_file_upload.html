@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Simple File Upload Test</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        padding: 24px;
+        background: #0d1117;
+        color: #c9d1d9;
+      }
+      .card {
+        max-width: 520px;
+        border: 1px solid #30363d;
+        border-radius: 10px;
+        padding: 16px;
+        background: #161b22;
+      }
+      #status {
+        margin-top: 12px;
+      }
+      .preview {
+        margin-top: 16px;
+        padding: 12px;
+        border: 1px solid #30363d;
+        border-radius: 10px;
+        background: #0f1622;
+      }
+      .preview h3 {
+        margin: 0 0 8px;
+        font-size: 14px;
+        color: #58a6ff;
+      }
+      .preview img {
+        display: none;
+        width: 100%;
+        max-width: none;
+        max-height: 560px;
+        object-fit: contain;
+        border-radius: 8px;
+        border: 1px solid #30363d;
+      }
+      .preview iframe {
+        display: none;
+        width: 100%;
+        height: 560px;
+        border: 1px solid #30363d;
+        border-radius: 8px;
+        background: #fff;
+      }
+      .preview pre {
+        display: none;
+        margin: 0;
+        min-height: 220px;
+        max-height: 560px;
+        overflow: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+        color: #c9d1d9;
+        font-size: 12px;
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h2>File Upload Hook Test</h2>
+      <p>Select any file to test extension interception.</p>
+      <input id="fileInput" type="file" />
+      <div id="status">No file selected.</div>
+      <div class="preview">
+        <h3>Uploaded File Preview</h3>
+        <img id="imagePreview" alt="Uploaded file preview" />
+        <iframe id="pdfPreview" title="PDF preview"></iframe>
+        <pre id="textPreview">No preview available.</pre>
+      </div>
+    </div>
+
+    <script>
+      const input = document.getElementById("fileInput");
+      const status = document.getElementById("status");
+      const imagePreview = document.getElementById("imagePreview");
+      const pdfPreview = document.getElementById("pdfPreview");
+      const textPreview = document.getElementById("textPreview");
+      let activeObjectUrl = "";
+
+      function hideAllPreviews() {
+        imagePreview.style.display = "none";
+        pdfPreview.style.display = "none";
+        textPreview.style.display = "none";
+      }
+
+      function clearObjectUrl() {
+        if (activeObjectUrl) {
+          URL.revokeObjectURL(activeObjectUrl);
+          activeObjectUrl = "";
+        }
+      }
+
+      function showImagePreview(file) {
+        clearObjectUrl();
+        const reader = new FileReader();
+        reader.onload = () => {
+          imagePreview.src = reader.result;
+          hideAllPreviews();
+          imagePreview.style.display = "block";
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function showPdfPreview(file) {
+        clearObjectUrl();
+        activeObjectUrl = URL.createObjectURL(file);
+        pdfPreview.src = activeObjectUrl;
+        hideAllPreviews();
+        pdfPreview.style.display = "block";
+      }
+
+      function showTextPreview(file) {
+        clearObjectUrl();
+        const reader = new FileReader();
+        reader.onload = () => {
+          textPreview.textContent = reader.result;
+          hideAllPreviews();
+          textPreview.style.display = "block";
+        };
+        reader.readAsText(file);
+      }
+
+      input.addEventListener("change", () => {
+        const file = input.files && input.files[0];
+        if (!file) {
+          status.textContent = "No file selected.";
+          clearObjectUrl();
+          hideAllPreviews();
+          return;
+        }
+
+        status.textContent = `Selected: ${file.name} (${file.size} bytes)`;
+
+        if (file.type.startsWith("image/")) {
+          showImagePreview(file);
+        } else if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+          showPdfPreview(file);
+        } else {
+          showTextPreview(file);
+        }
+      });
+
+      window.addEventListener("beforeunload", clearObjectUrl);
+    </script>
+  </body>
+</html>

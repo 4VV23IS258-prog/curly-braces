@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Privacy Guard",
+  "description": "Detects and redacts sensitive data before upload, drop, or paste.",
+  "version": "1.0.0",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "clipboardRead"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Privacy Guard"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["styles.css", "vendor/pdf.min.js", "vendor/pdf.worker.min.js"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}
