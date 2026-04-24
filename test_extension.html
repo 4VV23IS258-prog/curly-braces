@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy Guard Extension Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .test-section h2 {
+            color: #333;
+            margin-top: 0;
+        }
+        .status {
+            padding: 10px;
+            border-radius: 4px;
+            margin: 10px 0;
+        }
+        .status.success { background: #d4edda; color: #155724; }
+        .status.error { background: #f8d7da; color: #721c24; }
+        .status.info { background: #d1ecf1; color: #0c5460; }
+        
+        input[type="file"] {
+            margin: 10px 0;
+            padding: 8px;
+            border: 2px dashed #ccc;
+            border-radius: 4px;
+            width: 100%;
+        }
+        
+        textarea {
+            width: 100%;
+            height: 100px;
+            margin: 10px 0;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+        
+        button {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        
+        button:hover {
+            background: #0056b3;
+        }
+        
+        .console-log {
+            background: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 10px 0;
+            font-family: monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>🛡️ Privacy Guard Extension Test Page</h1>
+    
+    <div class="test-section">
+        <h2>1. Privacy Analysis Test</h2>
+        <p>This page should automatically trigger the privacy analysis overlay when loaded.</p>
+        <div id="privacyStatus" class="status info">
+            Waiting for privacy analysis overlay to appear...
+        </div>
+        <p><strong>Expected behavior:</strong></p>
+        <ul>
+            <li>Privacy analysis overlay should appear in bottom-right corner</li>
+            <li>Should show "🤖 AI Privacy Analysis" with 5 bullet points</li>
+            <li>Should be collapsible and dismissible</li>
+        </ul>
+    </div>
+
+    <div class="test-section">
+        <h2>2. File Upload PII Detection Test</h2>
+        <p>Upload an image with text containing PII (email, phone, etc.) to test OCR detection.</p>
+        <input type="file" id="testFileInput" accept="image/*">
+        <div id="fileStatus" class="status info">
+            No file selected
+        </div>
+        <p><strong>Expected behavior:</strong></p>
+        <ul>
+            <li>Upload image with visible text containing email/phone</li>
+            <li>Extension should scan image with OCR</li>
+            <li>Modal should appear showing detected PII</li>
+            <li>Option to mask or allow each detection</li>
+        </ul>
+    </div>
+
+    <div class="test-section">
+        <h2>3. Paste Protection Test</h2>
+        <p>Try pasting text containing PII into the textarea below.</p>
+        <textarea id="testTextarea" placeholder="Try pasting: john.doe@example.com or phone number 9876543210"></textarea>
+        <div id="pasteStatus" class="status info">
+            Try pasting PII text above
+        </div>
+        <p><strong>Expected behavior:</strong></p>
+        <ul>
+            <li>Paste text with email/phone/PAN/Aadhaar</li>
+            <li>Extension should detect PII and show confirmation tooltip</li>
+            <li>Option to cancel or allow paste</li>
+        </ul>
+    </div>
+
+    <div class="test-section">
+        <h2>4. Real-time Highlighting Test</h2>
+        <p>Type PII directly into the textarea to test real-time highlighting.</p>
+        <textarea id="realtimeTextarea" placeholder="Type: test@email.com or 9876543210"></textarea>
+        <div id="realtimeStatus" class="status info">
+            Type PII text above to see real-time highlighting
+        </div>
+        <p><strong>Expected behavior:</strong></p>
+        <ul>
+            <li>As you type PII, text should get red dotted underline</li>
+            <li>Underline should appear/disappear as PII is added/removed</li>
+        </ul>
+    </div>
+
+    <div class="test-section">
+        <h2>5. Extension Console Logs</h2>
+        <p>Open browser console (F12) to see extension debug logs.</p>
+        <button onclick="showConsoleInstructions()">Show Console Instructions</button>
+        <div id="consoleInstructions" style="display: none;" class="console-log">
+            <strong>To view extension logs:</strong><br>
+            1. Press F12 to open Developer Tools<br>
+            2. Go to Console tab<br>
+            3. Look for logs starting with "Starting AI privacy analysis for:"<br>
+            4. Check for any error messages in red<br>
+            <br>
+            <strong>Expected logs:</strong><br>
+            • "Starting AI privacy analysis for: [URL]"<br>
+            • "Analyzing domain: [domain]"<br>
+            • "AI analysis complete, bullets: 5"<br>
+        </div>
+    </div>
+
+    <div class="test-section">
+        <h2>6. Manual Tests</h2>
+        <button onclick="testPrivacyOverlay()">Trigger Privacy Analysis</button>
+        <button onclick="testFileUpload()">Test File Upload Flow</button>
+        <button onclick="testPasteDetection()">Test Paste Detection</button>
+        <div id="manualTestResults" class="status info">
+            Click buttons above to run manual tests
+        </div>
+    </div>
+
+    <script>
+        // Test file input monitoring
+        document.getElementById('testFileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            const status = document.getElementById('fileStatus');
+            if (file) {
+                status.textContent = `Selected: ${file.name} (${file.size} bytes) - Extension should now scan this file`;
+                status.className = 'status info';
+            } else {
+                status.textContent = 'No file selected';
+                status.className = 'status info';
+            }
+        });
+
+        // Test paste monitoring
+        document.getElementById('testTextarea').addEventListener('paste', function(e) {
+            const status = document.getElementById('pasteStatus');
+            status.textContent = 'Paste detected - Extension should intercept if PII found';
+            status.className = 'status info';
+        });
+
+        // Test real-time highlighting
+        document.getElementById('realtimeTextarea').addEventListener('input', function(e) {
+            const status = document.getElementById('realtimeStatus');
+            const text = e.target.value;
+            const hasPII = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|[6-9]\d{9}/.test(text);
+            
+            if (hasPII) {
+                status.textContent = 'PII detected in text - Should see red underline if extension is working';
+                status.className = 'status success';
+            } else {
+                status.textContent = 'No PII detected - Type email or phone number';
+                status.className = 'status info';
+            }
+        });
+
+        function showConsoleInstructions() {
+            const instructions = document.getElementById('consoleInstructions');
+            instructions.style.display = instructions.style.display === 'none' ? 'block' : 'none';
+        }
+
+        function testPrivacyOverlay() {
+            const results = document.getElementById('manualTestResults');
+            results.textContent = 'Privacy overlay should appear automatically on page load. Check bottom-right corner.';
+            results.className = 'status info';
+        }
+
+        function testFileUpload() {
+            const results = document.getElementById('manualTestResults');
+            results.textContent = 'Use the file input above to test. Upload an image with visible text containing email/phone.';
+            results.className = 'status info';
+        }
+
+        function testPasteDetection() {
+            const results = document.getElementById('manualTestResults');
+            results.textContent = 'Copy this text and paste in textarea: john.doe@example.com';
+            results.className = 'status info';
+            
+            // Copy to clipboard
+            navigator.clipboard.writeText('john.doe@example.com').then(() => {
+                results.textContent += ' (Text copied to clipboard - now paste it in textarea above)';
+            });
+        }
+
+        // Monitor for privacy overlay appearance
+        function checkForPrivacyOverlay() {
+            const overlay = document.querySelector('#__privacy-guard-overlay__');
+            const status = document.getElementById('privacyStatus');
+            
+            if (overlay) {
+                status.textContent = '✅ Privacy overlay detected! Extension is working.';
+                status.className = 'status success';
+            } else {
+                status.textContent = '⏳ Waiting for privacy overlay... (should appear within 5 seconds)';
+                status.className = 'status info';
+            }
+        }
+
+        // Check for overlay every 2 seconds
+        setInterval(checkForPrivacyOverlay, 2000);
+        
+        // Initial check after 3 seconds
+        setTimeout(checkForPrivacyOverlay, 3000);
+
+        console.log('🧪 Privacy Guard Test Page Loaded');
+        console.log('Extension should automatically analyze this page and show privacy overlay');
+    </script>
+</body>
+</html>
