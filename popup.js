@@ -2,11 +2,13 @@ const defaults = {
   realtimeHighlight: true,
   protectionEnabled: true,
   customRegex: [],
-  watermarkText: "For KYC only"
+  watermarkText: "For KYC only",
+  aiSummaryEnabled: true
 };
 
 const realtimeToggle = document.getElementById("realtimeToggle");
 const protectionEnabled = document.getElementById("protectionEnabled");
+const aiSummaryEnabled = document.getElementById("aiSummaryEnabled");
 const customRegex = document.getElementById("customRegex");
 const watermarkText = document.getElementById("watermarkText");
 const statusEl = document.getElementById("status");
@@ -47,6 +49,7 @@ async function load() {
   const config = await chrome.storage.local.get(defaults);
   realtimeToggle.checked = config.realtimeHighlight;
   protectionEnabled.checked = config.protectionEnabled;
+  aiSummaryEnabled.checked = config.aiSummaryEnabled;
   customRegex.value = config.customRegex.join("\n");
   watermarkText.value = config.watermarkText;
 }
@@ -57,6 +60,7 @@ saveBtn.addEventListener("click", async () => {
     await chrome.storage.local.set({
       realtimeHighlight: realtimeToggle.checked,
       protectionEnabled: protectionEnabled.checked,
+      aiSummaryEnabled: aiSummaryEnabled.checked,
       customRegex: regexList,
       watermarkText: watermarkText.value.trim() || defaults.watermarkText
     });

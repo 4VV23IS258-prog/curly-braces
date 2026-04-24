@@ -2,7 +2,8 @@ const DEFAULT_SETTINGS = {
   realtimeHighlight: true,
   protectionEnabled: true,
   customRegex: [],
-  watermarkText: "For KYC only"
+  watermarkText: "For KYC only",
+  aiSummaryEnabled: true
 };
 
 const state = {
@@ -1490,7 +1491,401 @@ if (isRuntimeAvailable()) {
   try {
     await loadSettings();
     attachHooks();
+    initPrivacyPolicyMonitor();
   } catch (error) {
     console.error("PII extension init failed", error);
   }
 })();
+
+// ─── Privacy Policy Monitor ──────────────────────────────────────────────────
+
+const privacyOverlayState = {
+  currentHost: "",
+  overlayHost: null,
+  collapsed: false,
+  loading: false
+};
+
+/**
+ * Create or update the privacy policy overlay.
+ * The overlay is rendered inside a shadow root to avoid style conflicts.
+ */
+function renderPrivacyOverlay({ status, bullets = [], policyUrl = "", error = "" }) {
+  // Remove any existing overlay.
+  if (privacyOverlayState.overlayHost) {
+    privacyOverlayState.overlayHost.remove();
+    privacyOverlayState.overlayHost = null;
+  }
+
+  const host = document.createElement("div");
+  host.id = "__privacy-guard-overlay__";
+  host.style.cssText = `
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 2147483646;
+    font-family: "JetBrains Mono", "Segoe UI", sans-serif;
+  `;
+  document.documentElement.appendChild(host);
+  privacyOverlayState.overlayHost = host;
+
+  const shadow = host.attachShadow({ mode: "open" });
+
+  const isCollapsed = privacyOverlayState.collapsed;
+  const isLoading = status === "loading";
+  const isError = status === "error";
+
+  const bulletHtml = bullets.map((b) => {
+    const isWarning = b.startsWith("⚠️");
+    const isAI = b.startsWith("🤖");
+    const className = isWarning ? "warn" : isAI ? "ai" : "";
+    return `<li class="${className}">${escapeHtml(b)}</li>`;
+  }).join("");
+
+  const policyLinkHtml = policyUrl
+    ? `<a class="policy-link" href="${escapeHtml(policyUrl)}" target="_blank" rel="noopener noreferrer">View full policy ↗</a>`
+    : "";
+
+  shadow.innerHTML = `
+    <style>
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+      .card {
+        width: 340px;
+        border: 1px solid #30363d;
+        border-radius: 14px;
+        background: #0d1117;
+        color: #c9d1d9;
+        box-shadow: 0 12px 40px rgba(0,0,0,0.55), 0 0 0 1px rgba(88,166,255,0.08);
+        overflow: hidden;
+        transition: box-shadow 0.2s ease;
+        font-family: "JetBrains Mono", "Segoe UI", sans-serif;
+        font-size: 13px;
+      }
+      .card:hover {
+        box-shadow: 0 16px 48px rgba(0,0,0,0.65), 0 0 0 1px rgba(88,166,255,0.18);
+      }
+
+      /* ── Header ── */
+      .header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 12px;
+        background: linear-gradient(135deg, #111723, #161b22);
+        border-bottom: 1px solid #21262d;
+        cursor: pointer;
+        user-select: none;
+      }
+      .header:hover { background: #1a2030; }
+
+      .shield {
+        flex-shrink: 0;
+        width: 22px;
+        height: 22px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 6px;
+        background: rgba(88,166,255,0.12);
+        font-size: 13px;
+      }
+
+      .title {
+        flex: 1;
+        font-size: 12px;
+        font-weight: 700;
+        color: #58a6ff;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .chevron {
+        flex-shrink: 0;
+        font-size: 11px;
+        color: #8b949e;
+        transition: transform 0.22s ease;
+      }
+      .chevron.up { transform: rotate(180deg); }
+
+      .close-btn {
+        flex-shrink: 0;
+        background: none;
+        border: none;
+        color: #8b949e;
+        cursor: pointer;
+        font-size: 14px;
+        line-height: 1;
+        padding: 2px 4px;
+        border-radius: 4px;
+        transition: color 0.15s, background 0.15s;
+      }
+      .close-btn:hover { color: #ff7b72; background: rgba(255,77,79,0.1); }
+
+      /* ── Body ── */
+      .body {
+        overflow: hidden;
+        transition: max-height 0.28s cubic-bezier(0.4,0,0.2,1),
+                    opacity 0.22s ease,
+                    padding 0.22s ease;
+        max-height: 420px;
+        opacity: 1;
+        padding: 12px;
+      }
+      .body.collapsed {
+        max-height: 0;
+        opacity: 0;
+        padding-top: 0;
+        padding-bottom: 0;
+      }
+
+      /* ── Loading ── */
+      .loading-wrap {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 0;
+        color: #8b949e;
+        font-size: 12px;
+      }
+      .spinner {
+        width: 22px;
+        height: 22px;
+        border: 2px solid #30363d;
+        border-top-color: #58a6ff;
+        border-radius: 50%;
+        animation: spin 0.7s linear infinite;
+      }
+      @keyframes spin { to { transform: rotate(360deg); } }
+
+      /* ── Error ── */
+      .error-msg {
+        color: #ff7b72;
+        font-size: 12px;
+        line-height: 1.5;
+        padding: 4px 0;
+      }
+
+      /* ── Bullets ── */
+      .bullets {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        max-height: 320px;
+        overflow-y: auto;
+        padding-right: 2px;
+        scrollbar-width: thin;
+        scrollbar-color: #30363d transparent;
+      }
+      .bullets::-webkit-scrollbar { width: 4px; }
+      .bullets::-webkit-scrollbar-track { background: transparent; }
+      .bullets::-webkit-scrollbar-thumb { background: #30363d; border-radius: 4px; }
+
+      .bullets li {
+        display: flex;
+        align-items: flex-start;
+        gap: 7px;
+        font-size: 12px;
+        line-height: 1.5;
+        color: #c9d1d9;
+        padding: 7px 9px;
+        border-radius: 8px;
+        background: #111723;
+        border: 1px solid #21262d;
+        transition: border-color 0.15s;
+      }
+      .bullets li:hover { border-color: #30363d; }
+      .bullets li::before {
+        content: "•";
+        color: #58a6ff;
+        font-size: 14px;
+        line-height: 1.3;
+        flex-shrink: 0;
+      }
+      .bullets li.warn { border-color: rgba(255,77,79,0.3); background: rgba(255,77,79,0.06); }
+      .bullets li.warn::before { content: "⚠"; color: #ff7b72; }
+      .bullets li.ai { border-color: rgba(126,231,135,0.3); background: rgba(126,231,135,0.06); }
+      .bullets li.ai::before { content: "🤖"; }
+
+      /* ── Footer ── */
+      .footer {
+        padding: 8px 12px;
+        border-top: 1px solid #21262d;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .policy-link {
+        font-size: 11px;
+        color: #58a6ff;
+        text-decoration: none;
+        opacity: 0.8;
+        transition: opacity 0.15s;
+      }
+      .policy-link:hover { opacity: 1; text-decoration: underline; }
+      .badge {
+        font-size: 10px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(88,166,255,0.1);
+        border: 1px solid rgba(88,166,255,0.25);
+        color: #58a6ff;
+        white-space: nowrap;
+      }
+    </style>
+
+    <div class="card">
+      <div class="header" id="headerBtn">
+        <div class="shield">🛡</div>
+        <div class="title">Privacy Policy Summary</div>
+        <div class="chevron ${isCollapsed ? "" : "up"}" id="chevron">▲</div>
+        <button class="close-btn" id="closeBtn" title="Dismiss">✕</button>
+      </div>
+
+      <div class="body ${isCollapsed ? "collapsed" : ""}" id="body">
+        ${isLoading ? `
+          <div class="loading-wrap">
+            <div class="spinner"></div>
+            <span>Fetching privacy policy…</span>
+          </div>
+        ` : isError ? `
+          <p class="error-msg">${escapeHtml(error)}</p>
+        ` : `
+          <ul class="bullets">${bulletHtml}</ul>
+        `}
+      </div>
+
+      ${(!isLoading && !isError && policyUrl) ? `
+        <div class="footer">
+          ${policyLinkHtml}
+          <span class="badge">${bullets.length} point${bullets.length !== 1 ? "s" : ""}</span>
+        </div>
+      ` : ""}
+    </div>
+  `;
+
+  // Toggle collapse on header click.
+  shadow.getElementById("headerBtn").addEventListener("click", (e) => {
+    if (e.target.id === "closeBtn") return;
+    privacyOverlayState.collapsed = !privacyOverlayState.collapsed;
+    const body = shadow.getElementById("body");
+    const chevron = shadow.getElementById("chevron");
+    body.classList.toggle("collapsed", privacyOverlayState.collapsed);
+    chevron.classList.toggle("up", !privacyOverlayState.collapsed);
+  });
+
+  // Close button.
+  shadow.getElementById("closeBtn").addEventListener("click", () => {
+    host.remove();
+    privacyOverlayState.overlayHost = null;
+    // Remember the host so we don't re-show for this session on this domain.
+    privacyOverlayState.currentHost = "__dismissed__";
+  });
+}
+
+/** Minimal HTML escape for overlay content. */
+function escapeHtml(str) {
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * Trigger a privacy policy fetch for the current page URL.
+ * Shows a loading overlay immediately, then updates with results.
+ */
+async function fetchAndShowPrivacyPolicy(url) {
+  if (!isRuntimeAvailable()) return;
+  if (privacyOverlayState.loading) return;
+
+  privacyOverlayState.loading = true;
+  privacyOverlayState.collapsed = false;
+
+  // Show loading state immediately.
+  renderPrivacyOverlay({ status: "loading" });
+
+  try {
+    const response = await safeSendMessage({ type: "FETCH_PRIVACY_POLICY", url });
+
+    if (!response) {
+      renderPrivacyOverlay({ status: "error", error: "Extension context unavailable." });
+      return;
+    }
+
+    if (!response.ok) {
+      renderPrivacyOverlay({ status: "error", error: response.error || "Could not retrieve privacy policy." });
+      return;
+    }
+
+    renderPrivacyOverlay({
+      status: "ok",
+      bullets: response.bullets,
+      policyUrl: response.policyUrl
+    });
+  } catch (err) {
+    renderPrivacyOverlay({ status: "error", error: err.message || "Unexpected error." });
+  } finally {
+    privacyOverlayState.loading = false;
+  }
+}
+
+/**
+ * Called whenever the visible URL changes (full navigation or SPA pushState).
+ * Only triggers when the hostname actually changes to avoid spamming on
+ * hash/query-string-only changes within the same site.
+ */
+function onUrlChange(newUrl) {
+  if (!state.settings.protectionEnabled) return;
+
+  let host;
+  try {
+    host = new URL(newUrl).hostname;
+  } catch (_) {
+    return;
+  }
+
+  // Skip extension pages, blank pages, and previously dismissed hosts.
+  if (!host || host === privacyOverlayState.currentHost) return;
+  if (newUrl.startsWith("chrome") || newUrl.startsWith("about:") || newUrl.startsWith("moz-extension:")) return;
+
+  privacyOverlayState.currentHost = host;
+  fetchAndShowPrivacyPolicy(newUrl);
+}
+
+/**
+ * Install URL change monitoring.
+ * Covers both traditional navigations and SPA history API changes.
+ */
+function initPrivacyPolicyMonitor() {
+  // Patch history.pushState and history.replaceState to detect SPA navigations.
+  const patchHistoryMethod = (method) => {
+    const original = history[method];
+    history[method] = function (...args) {
+      const result = original.apply(this, args);
+      window.dispatchEvent(new Event("__privacyguard_urlchange__"));
+      return result;
+    };
+  };
+
+  patchHistoryMethod("pushState");
+  patchHistoryMethod("replaceState");
+
+  window.addEventListener("popstate", () => {
+    window.dispatchEvent(new Event("__privacyguard_urlchange__"));
+  });
+
+  window.addEventListener("__privacyguard_urlchange__", () => {
+    onUrlChange(window.location.href);
+  });
+
+  // Trigger once for the initial page load.
+  // Small delay so the page DOM is ready and the extension context is stable.
+  setTimeout(() => onUrlChange(window.location.href), 1200);
+}

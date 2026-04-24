@@ -1,12 +1,16 @@
 {
   "manifest_version": 3,
   "name": "Privacy Guard",
-  "description": "Detects and redacts sensitive data before upload, drop, or paste.",
-  "version": "1.0.0",
+  "description": "Detects and redacts sensitive data before upload, drop, or paste. Summarizes privacy policies on visited sites.",
+  "version": "1.1.0",
   "permissions": [
     "storage",
     "activeTab",
-    "clipboardRead"
+    "clipboardRead",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>"
   ],
   "background": {
     "service_worker": "background.js"
