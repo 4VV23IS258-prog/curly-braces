@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Privacy Guard",
-  "description": "Detects and redacts sensitive data before upload, drop, or paste. Summarizes privacy policies on visited sites.",
+  "description": "Detects and redacts sensitive data before upload. AI-powered privacy analysis for visited websites.",
   "version": "1.1.0",
   "permissions": [
     "storage",
