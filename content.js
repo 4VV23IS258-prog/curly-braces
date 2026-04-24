@@ -1814,7 +1814,7 @@ function renderPrivacyOverlay({ status, bullets = [], policyUrl = "", error = ""
     <div class="card">
       <div class="header" id="headerBtn">
         <div class="shield">🛡</div>
-        <div class="title">Debug Mode - Domain Info</div>
+        <div class="title">Privacy Policy Finder</div>
         <div class="chevron ${isCollapsed ? "" : "up"}" id="chevron">▲</div>
         <button class="close-btn" id="closeBtn" title="Dismiss">✕</button>
       </div>

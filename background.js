@@ -26,7 +26,95 @@ function stopBadgeAnimation() {
   chrome.action.setBadgeText({ text: "" });
 }
 
-// ─── Simple Domain Display ───────────────────────────────────────────────────
+// ─── Privacy Policy Link Finder ──────────────────────────────────────────────
+
+/**
+ * Use Gemini API to get privacy policy link for a domain
+ */
+async function getPrivacyPolicyLink(domain) {
+  // Get API key from storage
+  const { geminiApiKey } = await chrome.storage.local.get({ geminiApiKey: "" });
+  if (!geminiApiKey) {
+    throw new Error("Gemini API key not configured. Please add it in the extension popup.");
+  }
+
+  const prompt = `give me the link to privacy policy of the given domain,without any other explaination or responce,just the link and nothing else
+
+Domain: ${domain}`;
+
+  console.log('Sending prompt to Gemini:', prompt);
+
+  try {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        contents: [{
+          parts: [{
+            text: prompt
+          }]
+        }],
+        generationConfig: {
+          temperature: 0.1,
+          topK: 1,
+          topP: 0.8,
+          maxOutputTokens: 100,
+        },
+        safetySettings: [
+          {
+            category: "HARM_CATEGORY_HARASSMENT",
+            threshold: "BLOCK_MEDIUM_AND_ABOVE"
+          },
+          {
+            category: "HARM_CATEGORY_HATE_SPEECH", 
+            threshold: "BLOCK_MEDIUM_AND_ABOVE"
+          },
+          {
+            category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+            threshold: "BLOCK_MEDIUM_AND_ABOVE"
+          },
+          {
+            category: "HARM_CATEGORY_DANGEROUS_CONTENT",
+            threshold: "BLOCK_MEDIUM_AND_ABOVE"
+          }
+        ]
+      })
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(`Gemini API error: ${response.status} - ${errorData.error?.message || 'Unknown error'}`);
+    }
+
+    const data = await response.json();
+    const generatedText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    
+    console.log('Gemini response:', generatedText);
+    
+    if (!generatedText) {
+      throw new Error("Gemini returned empty response");
+    }
+
+    // Clean up the response to extract just the URL
+    const cleanedText = generatedText.trim();
+    
+    // Try to extract URL from the response
+    const urlMatch = cleanedText.match(/(https?:\/\/[^\s]+)/);
+    if (urlMatch) {
+      return urlMatch[1];
+    }
+    
+    // If no URL found, return the cleaned text as-is
+    return cleanedText;
+
+  } catch (error) {
+    throw new Error(`Gemini API failed: ${error.message}`);
+  }
+}
+
+// ─── Message router ──────────────────────────────────────────────────────────
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   console.log('Background received message:', message);
@@ -42,39 +130,53 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
 
-  // Simple domain extraction - no LLM calls
+  // Privacy policy link finder
   if (message?.type === "FETCH_PRIVACY_POLICY") {
     const pageUrl = message.url;
     console.log('Processing URL:', pageUrl);
 
-    try {
-      // Extract domain from URL
-      const domain = new URL(pageUrl).hostname;
-      console.log('Extracted domain:', domain);
-      
-      // Return simple domain info
-      sendResponse({ 
-        ok: true, 
-        policyUrl: "", 
-        bullets: [
-          `📍 Current domain: ${domain}`,
-          `🔗 Full URL: ${pageUrl}`,
-          `✅ Extension communication working`,
-          `🧪 Debug mode active`,
-          `🚀 Ready for next steps`
-        ],
-        isDomainInsights: true
-      });
-      
-    } catch (error) {
-      console.error('Domain extraction error:', error);
-      sendResponse({ 
-        ok: false, 
-        error: `Failed to extract domain: ${error.message}` 
-      });
-    }
+    (async () => {
+      try {
+        // Check if AI is enabled
+        const settings = await chrome.storage.local.get({ aiSummaryEnabled: true });
+        if (!settings.aiSummaryEnabled) {
+          sendResponse({ ok: false, error: "AI privacy analysis is disabled. Enable it in extension settings." });
+          return;
+        }
 
-    return false; // Synchronous response
+        // Extract domain from URL
+        const domain = new URL(pageUrl).hostname;
+        console.log('Extracted domain:', domain);
+        
+        // Get privacy policy link from Gemini
+        console.log('Requesting privacy policy link from Gemini...');
+        const policyLink = await getPrivacyPolicyLink(domain);
+        console.log('Got privacy policy link:', policyLink);
+        
+        // Return the link info
+        sendResponse({ 
+          ok: true, 
+          policyUrl: policyLink, 
+          bullets: [
+            `🔗 Privacy Policy Link Found:`,
+            `${policyLink}`,
+            `📍 Domain: ${domain}`,
+            `✅ Generated by AI`,
+            `🚀 Click link above to view policy`
+          ],
+          isDomainInsights: true
+        });
+        
+      } catch (error) {
+        console.error('Privacy policy link fetch error:', error);
+        sendResponse({ 
+          ok: false, 
+          error: error.message || "Failed to get privacy policy link. Check your API key in settings." 
+        });
+      }
+    })();
+
+    return true; // Async response
   }
 
   console.log('Unknown message type:', message?.type);
