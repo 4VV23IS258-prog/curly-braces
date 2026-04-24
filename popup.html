@@ -26,6 +26,22 @@
       </label>
 
       <label class="field">
+        <span>Gemini API Key (for AI summaries)</span>
+        <input id="geminiApiKey" type="password" placeholder="Enter your Gemini API key" />
+        <small style="color: #8b949e; font-size: 11px; margin-top: 4px; display: block;">
+          Get your free API key from <a href="https://makersuite.google.com/app/apikey" target="_blank" style="color: #58a6ff;">Google AI Studio</a>
+        </small>
+      </label>
+
+      <label class="field">
+        <span>Redaction Style</span>
+        <select id="redactionStyle">
+          <option value="mask">Text mask (xxxxx123)</option>
+          <option value="blur">Blur effect</option>
+        </select>
+      </label>
+
+      <label class="field">
         <span>Watermark Purpose</span>
         <input id="watermarkText" type="text" placeholder="For KYC only" />
       </label>

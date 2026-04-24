@@ -3,7 +3,9 @@ const DEFAULT_SETTINGS = {
   protectionEnabled: true,
   customRegex: [],
   watermarkText: "For KYC only",
-  aiSummaryEnabled: true
+  aiSummaryEnabled: true,
+  redactionStyle: "mask",
+  geminiApiKey: ""
 };
 
 const state = {
@@ -695,6 +697,19 @@ function runOfflineOcr(file) {
   });
 }
 
+function generateMaskedText(originalText) {
+  const text = String(originalText || "").trim();
+  if (text.length <= 3) {
+    // If text is 3 chars or less, mask everything
+    return "x".repeat(text.length);
+  }
+  
+  // Show last 3 characters, mask the rest
+  const lastThree = text.slice(-3);
+  const maskLength = Math.max(1, text.length - 3);
+  return "x".repeat(maskLength) + lastThree;
+}
+
 async function redactImageFile(file, findings, sourceDataUrl = "") {
   const dataUrl = sourceDataUrl || (await normalizeImageDataUrl(file));
   const img = new Image();
@@ -710,28 +725,62 @@ async function redactImageFile(file, findings, sourceDataUrl = "") {
   const ctx = canvas.getContext("2d");
   ctx.drawImage(img, 0, 0);
 
+  const useBlur = state.settings.redactionStyle === "blur";
+
   for (const finding of findings) {
     if (!finding.enabled) {
       continue;
     }
     const { x0, y0, x1, y1 } = finding.bbox;
-    const blurPadding = 4;
-    const left = Math.max(0, Math.floor(Math.min(x0, x1) - blurPadding));
-    const top = Math.max(0, Math.floor(Math.min(y0, y1) - blurPadding));
-    const right = Math.min(canvas.width, Math.ceil(Math.max(x0, x1) + blurPadding));
-    const bottom = Math.min(canvas.height, Math.ceil(Math.max(y0, y1) + blurPadding));
+    const padding = useBlur ? 4 : 2;
+    const left = Math.max(0, Math.floor(Math.min(x0, x1) - padding));
+    const top = Math.max(0, Math.floor(Math.min(y0, y1) - padding));
+    const right = Math.min(canvas.width, Math.ceil(Math.max(x0, x1) + padding));
+    const bottom = Math.min(canvas.height, Math.ceil(Math.max(y0, y1) + padding));
     const width = Math.max(8, right - left);
     const height = Math.max(8, bottom - top);
 
-    // Re-draw the region with blur filter for a softer redaction effect.
-    ctx.save();
-    ctx.filter = "blur(9px)";
-    ctx.drawImage(img, left, top, width, height, left, top, width, height);
-    ctx.restore();
+    if (useBlur) {
+      // Original blur method
+      ctx.save();
+      ctx.filter = "blur(9px)";
+      ctx.drawImage(img, left, top, width, height, left, top, width, height);
+      ctx.restore();
 
-    // Add a subtle dark tint so blurred text remains unreadable.
-    ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
-    ctx.fillRect(left, top, width, height);
+      // Add a subtle dark tint so blurred text remains unreadable.
+      ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+      ctx.fillRect(left, top, width, height);
+    } else {
+      // New text mask method
+      // Fill the region with a solid background
+      ctx.fillStyle = "#f8f9fa";
+      ctx.fillRect(left, top, width, height);
+      
+      // Add a subtle border
+      ctx.strokeStyle = "#e1e4e8";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(left, top, width, height);
+
+      // Generate masked text
+      const maskedText = generateMaskedText(finding.text);
+      
+      // Calculate font size based on the bounding box
+      const fontSize = Math.max(10, Math.min(height * 0.6, width / maskedText.length * 1.2));
+      
+      // Draw the masked text
+      ctx.save();
+      ctx.fillStyle = "#586069";
+      ctx.font = `${fontSize}px monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      
+      // Center the text in the bounding box
+      const centerX = left + width / 2;
+      const centerY = top + height / 2;
+      
+      ctx.fillText(maskedText, centerX, centerY);
+      ctx.restore();
+    }
   }
 
   if (state.settings.watermarkText) {

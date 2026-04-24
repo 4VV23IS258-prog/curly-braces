@@ -275,7 +275,7 @@ async async function summarizePolicy(text) {
       // Check if AI is enabled (get from storage)
       const settings = await chrome.storage.local.get({ aiSummaryEnabled: true });
       if (settings.aiSummaryEnabled) {
-        const aiBullets = await summarizeWithLocalAI(text);
+        const aiBullets = await summarizeWithGemini(text);
         if (aiBullets && aiBullets.length > 0) {
           bullets.push("🤖 AI-generated summary:");
           bullets.push(...aiBullets);
@@ -296,72 +296,112 @@ async async function summarizePolicy(text) {
 }
 
 /**
- * Use local AI model to summarize privacy policy text.
- * Uses Transformers.js with a lightweight summarization model.
+ * Use Gemini API to summarize privacy policy text.
+ * Requires API key to be stored in chrome.storage.local
  */
-async function summarizeWithLocalAI(text) {
-  // Lazy load Transformers.js
-  if (!self.transformers) {
-    try {
-      // Import Transformers.js from CDN
-      const { pipeline } = await import('https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2');
-      self.transformers = { pipeline };
-    } catch (error) {
-      throw new Error("Failed to load Transformers.js: " + error.message);
-    }
+async function summarizeWithGemini(text) {
+  // Get API key from storage
+  const { geminiApiKey } = await chrome.storage.local.get({ geminiApiKey: "" });
+  if (!geminiApiKey) {
+    throw new Error("Gemini API key not configured. Please add it in the extension popup.");
   }
 
-  // Initialize summarization pipeline (downloads model on first use)
-  if (!self.summarizer) {
-    try {
-      // Use DistilBART for lightweight summarization
-      self.summarizer = await self.transformers.pipeline(
-        'summarization',
-        'Xenova/distilbart-cnn-6-6',
-        { 
-          revision: 'main',
-          quantized: true // Use quantized version for smaller size
-        }
-      );
-    } catch (error) {
-      throw new Error("Failed to initialize AI model: " + error.message);
-    }
-  }
-
-  // Truncate text to model's max length (typically 1024 tokens)
-  const maxLength = 3000; // Conservative character limit
+  // Truncate text to reasonable length (Gemini can handle more but let's be conservative)
+  const maxLength = 8000;
   const truncatedText = text.length > maxLength ? text.slice(0, maxLength) + "..." : text;
 
+  const prompt = `Analyze this privacy policy and extract the key privacy practices as bullet points. Focus on:
+- What personal data is collected
+- How data is used and shared
+- User rights and controls
+- Security measures
+- Third-party involvement
+- Data retention
+- Compliance (GDPR, CCPA, etc.)
+
+Format as concise bullet points (max 8 points). Use ⚠️ for concerning practices.
+
+Privacy Policy Text:
+${truncatedText}`;
+
   try {
-    // Generate summary
-    const result = await self.summarizer(truncatedText, {
-      max_length: 150,
-      min_length: 50,
-      do_sample: false
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        contents: [{
+          parts: [{
+            text: prompt
+          }]
+        }],
+        generationConfig: {
+          temperature: 0.1,
+          topK: 1,
+          topP: 0.8,
+          maxOutputTokens: 500,
+        },
+        safetySettings: [
+          {
+            category: "HARM_CATEGORY_HARASSMENT",
+            threshold: "BLOCK_MEDIUM_AND_ABOVE"
+          },
+          {
+            category: "HARM_CATEGORY_HATE_SPEECH", 
+            threshold: "BLOCK_MEDIUM_AND_ABOVE"
+          },
+          {
+            category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+            threshold: "BLOCK_MEDIUM_AND_ABOVE"
+          },
+          {
+            category: "HARM_CATEGORY_DANGEROUS_CONTENT",
+            threshold: "BLOCK_MEDIUM_AND_ABOVE"
+          }
+        ]
+      })
     });
 
-    const summary = result[0]?.summary_text || "";
-    if (!summary) {
-      throw new Error("AI model returned empty summary");
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(`Gemini API error: ${response.status} - ${errorData.error?.message || 'Unknown error'}`);
     }
 
-    // Convert summary to bullet points
-    const sentences = summary
-      .split(/[.!?]+/)
-      .map(s => s.trim())
-      .filter(s => s.length > 10)
-      .slice(0, 5); // Max 5 points
+    const data = await response.json();
+    const generatedText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    
+    if (!generatedText) {
+      throw new Error("Gemini returned empty response");
+    }
 
-    return sentences.map(sentence => {
-      // Clean up and format as bullet points
-      let cleaned = sentence.replace(/^(the\s+)?(company|website|service|policy)\s+/i, "");
-      cleaned = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
-      if (!cleaned.endsWith('.')) cleaned += '.';
-      return cleaned;
-    });
+    // Parse bullet points from the response
+    const bullets = generatedText
+      .split('\n')
+      .map(line => line.trim())
+      .filter(line => line.startsWith('•') || line.startsWith('-') || line.startsWith('*'))
+      .map(line => line.replace(/^[•\-*]\s*/, '').trim())
+      .filter(line => line.length > 10)
+      .slice(0, 8); // Max 8 points
+
+    if (bullets.length === 0) {
+      // Fallback: split by sentences if no bullet points found
+      return generatedText
+        .split(/[.!?]+/)
+        .map(s => s.trim())
+        .filter(s => s.length > 15)
+        .slice(0, 6)
+        .map(sentence => {
+          let cleaned = sentence.charAt(0).toUpperCase() + sentence.slice(1);
+          if (!cleaned.endsWith('.')) cleaned += '.';
+          return cleaned;
+        });
+    }
+
+    return bullets;
 
   } catch (error) {
-    throw new Error("AI summarization failed: " + error.message);
+    throw new Error(`Gemini API failed: ${error.message}`);
   }
 }
 

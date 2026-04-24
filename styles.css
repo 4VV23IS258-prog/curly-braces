@@ -67,6 +67,20 @@ button {
   font-family: inherit;
 }
 
+input[type="password"] {
+  font-family: monospace;
+  letter-spacing: 1px;
+}
+
+small a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+small a:hover {
+  text-decoration: underline;
+}
+
 textarea {
   resize: vertical;
 }

@@ -3,12 +3,16 @@ const defaults = {
   protectionEnabled: true,
   customRegex: [],
   watermarkText: "For KYC only",
-  aiSummaryEnabled: true
+  aiSummaryEnabled: true,
+  redactionStyle: "mask",
+  geminiApiKey: ""
 };
 
 const realtimeToggle = document.getElementById("realtimeToggle");
 const protectionEnabled = document.getElementById("protectionEnabled");
 const aiSummaryEnabled = document.getElementById("aiSummaryEnabled");
+const geminiApiKey = document.getElementById("geminiApiKey");
+const redactionStyle = document.getElementById("redactionStyle");
 const customRegex = document.getElementById("customRegex");
 const watermarkText = document.getElementById("watermarkText");
 const statusEl = document.getElementById("status");
@@ -50,6 +54,8 @@ async function load() {
   realtimeToggle.checked = config.realtimeHighlight;
   protectionEnabled.checked = config.protectionEnabled;
   aiSummaryEnabled.checked = config.aiSummaryEnabled;
+  geminiApiKey.value = config.geminiApiKey;
+  redactionStyle.value = config.redactionStyle;
   customRegex.value = config.customRegex.join("\n");
   watermarkText.value = config.watermarkText;
 }
@@ -61,6 +67,8 @@ saveBtn.addEventListener("click", async () => {
       realtimeHighlight: realtimeToggle.checked,
       protectionEnabled: protectionEnabled.checked,
       aiSummaryEnabled: aiSummaryEnabled.checked,
+      geminiApiKey: geminiApiKey.value.trim(),
+      redactionStyle: redactionStyle.value,
       customRegex: regexList,
       watermarkText: watermarkText.value.trim() || defaults.watermarkText
     });
