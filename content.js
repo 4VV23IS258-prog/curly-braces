@@ -1559,7 +1559,7 @@ const privacyOverlayState = {
  * Create or update the privacy policy overlay.
  * The overlay is rendered inside a shadow root to avoid style conflicts.
  */
-function renderPrivacyOverlay({ status, bullets = [], policyUrl = "", error = "" }) {
+function renderPrivacyOverlay({ status, bullets = [], policyUrl = "", error = "", isDomainInsights = false }) {
   // Remove any existing overlay.
   if (privacyOverlayState.overlayHost) {
     privacyOverlayState.overlayHost.remove();
@@ -1594,6 +1594,9 @@ function renderPrivacyOverlay({ status, bullets = [], policyUrl = "", error = ""
   const policyLinkHtml = policyUrl
     ? `<a class="policy-link" href="${escapeHtml(policyUrl)}" target="_blank" rel="noopener noreferrer">View full policy ↗</a>`
     : "";
+
+  const footerBadgeText = isDomainInsights ? "AI insights" : `${bullets.length} point${bullets.length !== 1 ? "s" : ""}`;
+  const showFooter = !isLoading && !isError && (policyUrl || isDomainInsights);
 
   shadow.innerHTML = `
     <style>
@@ -1809,10 +1812,10 @@ function renderPrivacyOverlay({ status, bullets = [], policyUrl = "", error = ""
         `}
       </div>
 
-      ${(!isLoading && !isError && policyUrl) ? `
+      ${showFooter ? `
         <div class="footer">
           ${policyLinkHtml}
-          <span class="badge">${bullets.length} point${bullets.length !== 1 ? "s" : ""}</span>
+          <span class="badge">${footerBadgeText}</span>
         </div>
       ` : ""}
     </div>
@@ -1876,7 +1879,8 @@ async function fetchAndShowPrivacyPolicy(url) {
     renderPrivacyOverlay({
       status: "ok",
       bullets: response.bullets,
-      policyUrl: response.policyUrl
+      policyUrl: response.policyUrl,
+      isDomainInsights: response.isDomainInsights
     });
   } catch (err) {
     renderPrivacyOverlay({ status: "error", error: err.message || "Unexpected error." });

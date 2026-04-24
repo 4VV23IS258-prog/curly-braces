@@ -405,6 +405,110 @@ ${truncatedText}`;
   }
 }
 
+/**
+ * Use Gemini API to provide general privacy insights about a domain/company
+ * when no privacy policy is found on the page.
+ */
+async function getPrivacyInsightsForDomain(domain) {
+  // Get API key from storage
+  const { geminiApiKey } = await chrome.storage.local.get({ geminiApiKey: "" });
+  if (!geminiApiKey) {
+    throw new Error("Gemini API key not configured. Please add it in the extension popup.");
+  }
+
+  const prompt = `Provide 5 key privacy insights about "${domain}" based on your knowledge of this company/service. Focus on:
+
+1. What types of personal data they typically collect
+2. How they use and share user data
+3. Notable privacy practices or concerns
+4. User control and rights
+5. Any known privacy incidents or reputation
+
+Format as exactly 5 concise bullet points. Use ⚠️ for concerning practices. If you don't have specific information about this domain, provide general insights about similar services in that category.
+
+Domain: ${domain}`;
+
+  try {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        contents: [{
+          parts: [{
+            text: prompt
+          }]
+        }],
+        generationConfig: {
+          temperature: 0.2,
+          topK: 1,
+          topP: 0.8,
+          maxOutputTokens: 400,
+        },
+        safetySettings: [
+          {
+            category: "HARM_CATEGORY_HARASSMENT",
+            threshold: "BLOCK_MEDIUM_AND_ABOVE"
+          },
+          {
+            category: "HARM_CATEGORY_HATE_SPEECH", 
+            threshold: "BLOCK_MEDIUM_AND_ABOVE"
+          },
+          {
+            category: "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+            threshold: "BLOCK_MEDIUM_AND_ABOVE"
+          },
+          {
+            category: "HARM_CATEGORY_DANGEROUS_CONTENT",
+            threshold: "BLOCK_MEDIUM_AND_ABOVE"
+          }
+        ]
+      })
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(`Gemini API error: ${response.status} - ${errorData.error?.message || 'Unknown error'}`);
+    }
+
+    const data = await response.json();
+    const generatedText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    
+    if (!generatedText) {
+      throw new Error("Gemini returned empty response");
+    }
+
+    // Parse bullet points from the response
+    const bullets = generatedText
+      .split('\n')
+      .map(line => line.trim())
+      .filter(line => line.startsWith('•') || line.startsWith('-') || line.startsWith('*') || /^\d+\./.test(line))
+      .map(line => line.replace(/^[•\-*]\s*/, '').replace(/^\d+\.\s*/, '').trim())
+      .filter(line => line.length > 10)
+      .slice(0, 5); // Exactly 5 points
+
+    if (bullets.length === 0) {
+      // Fallback: split by sentences if no bullet points found
+      return generatedText
+        .split(/[.!?]+/)
+        .map(s => s.trim())
+        .filter(s => s.length > 15)
+        .slice(0, 5)
+        .map(sentence => {
+          let cleaned = sentence.charAt(0).toUpperCase() + sentence.slice(1);
+          if (!cleaned.endsWith('.') && !cleaned.endsWith('!') && !cleaned.endsWith('?')) cleaned += '.';
+          return cleaned;
+        });
+    }
+
+    return bullets;
+
+  } catch (error) {
+    throw new Error(`Gemini API failed: ${error.message}`);
+  }
+}
+
 // ─── Message router ──────────────────────────────────────────────────────────
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -426,9 +530,29 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     (async () => {
       try {
         const policyUrl = await discoverPrivacyPolicyUrl(pageUrl);
+        
         if (!policyUrl) {
-          sendResponse({ ok: false, error: "No privacy policy link found on this page." });
-          return;
+          // No privacy policy found - try Gemini fallback for domain insights
+          const settings = await chrome.storage.local.get({ aiSummaryEnabled: true });
+          if (settings.aiSummaryEnabled) {
+            try {
+              const domain = new URL(pageUrl).hostname;
+              const bullets = await getPrivacyInsightsForDomain(domain);
+              sendResponse({ 
+                ok: true, 
+                policyUrl: "", 
+                bullets: ["🤖 AI-generated insights (no policy found):", ...bullets],
+                isDomainInsights: true
+              });
+              return;
+            } catch (aiError) {
+              sendResponse({ ok: false, error: `No privacy policy found. AI insights failed: ${aiError.message}` });
+              return;
+            }
+          } else {
+            sendResponse({ ok: false, error: "No privacy policy link found on this page." });
+            return;
+          }
         }
 
         const text = await fetchPolicyText(policyUrl);
