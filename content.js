@@ -366,8 +366,15 @@ async function safeSendMessage(message) {
     return null;
   }
   try {
-    return await chrome.runtime.sendMessage(message);
-  } catch (_error) {
+    // Add timeout to prevent infinite loading
+    return await Promise.race([
+      chrome.runtime.sendMessage(message),
+      new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Message timeout')), 15000)
+      )
+    ]);
+  } catch (error) {
+    console.error('safeSendMessage error:', error);
     return null;
   }
 }
@@ -1883,6 +1890,7 @@ async function fetchAndShowPrivacyPolicy(url) {
       isDomainInsights: response.isDomainInsights
     });
   } catch (err) {
+    console.error('Privacy policy fetch error:', err);
     renderPrivacyOverlay({ status: "error", error: err.message || "Unexpected error." });
   } finally {
     privacyOverlayState.loading = false;
