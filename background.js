@@ -56,27 +56,32 @@ const PRIVACY_TEXT_HINTS = [
 async function discoverPrivacyPolicyUrl(pageUrl) {
   const origin = new URL(pageUrl).origin;
 
-  // 1. Try well-known paths first (fast, no parse needed).
+  // 1. Try well-known paths first (fast, no parse needed) - run in parallel
   const wellKnown = [
     `${origin}/privacy-policy`,
     `${origin}/privacy`,
     `${origin}/legal/privacy`
   ];
 
-  for (const candidate of wellKnown) {
+  // Check all well-known paths simultaneously with shorter timeout
+  const wellKnownPromises = wellKnown.map(async (candidate) => {
     try {
-      const res = await fetch(candidate, { method: "HEAD", signal: AbortSignal.timeout(4000) });
-      if (res.ok) {
-        return candidate;
-      }
+      const res = await fetch(candidate, { method: "HEAD", signal: AbortSignal.timeout(2000) });
+      return res.ok ? candidate : null;
     } catch (_) {
-      // ignore
+      return null;
     }
+  });
+
+  const wellKnownResults = await Promise.all(wellKnownPromises);
+  const foundWellKnown = wellKnownResults.find(result => result !== null);
+  if (foundWellKnown) {
+    return foundWellKnown;
   }
 
-  // 2. Fetch the page and scan anchor tags.
+  // 2. Fetch the page and scan anchor tags (with shorter timeout)
   try {
-    const res = await fetch(pageUrl, { signal: AbortSignal.timeout(8000) });
+    const res = await fetch(pageUrl, { signal: AbortSignal.timeout(4000) });
     if (!res.ok) {
       return null;
     }
@@ -116,7 +121,7 @@ async function discoverPrivacyPolicyUrl(pageUrl) {
  * @returns {Promise<string>}
  */
 async function fetchPolicyText(policyUrl) {
-  const res = await fetch(policyUrl, { signal: AbortSignal.timeout(12000) });
+  const res = await fetch(policyUrl, { signal: AbortSignal.timeout(6000) });
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} fetching policy`);
   }
@@ -529,42 +534,71 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     (async () => {
       try {
-        const policyUrl = await discoverPrivacyPolicyUrl(pageUrl);
+        const settings = await chrome.storage.local.get({ aiSummaryEnabled: true });
         
-        if (!policyUrl) {
-          // No privacy policy found - try Gemini fallback for domain insights
-          const settings = await chrome.storage.local.get({ aiSummaryEnabled: true });
-          if (settings.aiSummaryEnabled) {
-            try {
-              const domain = new URL(pageUrl).hostname;
-              const bullets = await getPrivacyInsightsForDomain(domain);
+        // Start both operations simultaneously
+        const policyPromise = discoverPrivacyPolicyUrl(pageUrl);
+        const domainInsightsPromise = settings.aiSummaryEnabled 
+          ? getPrivacyInsightsForDomain(new URL(pageUrl).hostname).catch(err => ({ error: err.message }))
+          : Promise.resolve({ error: "AI disabled" });
+
+        // Wait for policy discovery first (it's usually faster)
+        const policyUrl = await policyPromise;
+        
+        if (policyUrl) {
+          // Found a policy - fetch and analyze it
+          try {
+            const text = await fetchPolicyText(policyUrl);
+            if (!text || text.length < 100) {
+              // Policy page is empty, fall back to domain insights
+              const domainResult = await domainInsightsPromise;
+              if (domainResult.error) {
+                sendResponse({ ok: false, error: "Privacy policy page appears to be empty." });
+                return;
+              }
               sendResponse({ 
                 ok: true, 
                 policyUrl: "", 
-                bullets: ["🤖 AI-generated insights (no policy found):", ...bullets],
+                bullets: ["🤖 AI-generated insights (empty policy):", ...domainResult],
                 isDomainInsights: true
               });
               return;
-            } catch (aiError) {
-              sendResponse({ ok: false, error: `No privacy policy found. AI insights failed: ${aiError.message}` });
+            }
+
+            const bullets = await summarizePolicy(text);
+            sendResponse({ ok: true, policyUrl, bullets });
+            return;
+          } catch (error) {
+            // Policy fetch failed, fall back to domain insights
+            const domainResult = await domainInsightsPromise;
+            if (domainResult.error) {
+              sendResponse({ ok: false, error: error.message || "Failed to fetch privacy policy." });
               return;
             }
-          } else {
-            sendResponse({ ok: false, error: "No privacy policy link found on this page." });
+            sendResponse({ 
+              ok: true, 
+              policyUrl: "", 
+              bullets: ["🤖 AI-generated insights (policy fetch failed):", ...domainResult],
+              isDomainInsights: true
+            });
             return;
           }
+        } else {
+          // No policy found - use domain insights (which should be ready by now)
+          const domainResult = await domainInsightsPromise;
+          if (domainResult.error) {
+            sendResponse({ ok: false, error: "No privacy policy found and AI insights unavailable: " + domainResult.error });
+            return;
+          }
+          sendResponse({ 
+            ok: true, 
+            policyUrl: "", 
+            bullets: ["🤖 AI-generated insights (no policy found):", ...domainResult],
+            isDomainInsights: true
+          });
         }
-
-        const text = await fetchPolicyText(policyUrl);
-        if (!text || text.length < 100) {
-          sendResponse({ ok: false, error: "Privacy policy page appears to be empty." });
-          return;
-        }
-
-        const bullets = await summarizePolicy(text);
-        sendResponse({ ok: true, policyUrl, bullets });
       } catch (error) {
-        sendResponse({ ok: false, error: error.message || "Failed to fetch privacy policy." });
+        sendResponse({ ok: false, error: error.message || "Failed to analyze privacy information." });
       }
     })();
 
