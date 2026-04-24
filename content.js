@@ -362,18 +362,26 @@ function applyRealtimeHighlight(target) {
 }
 
 async function safeSendMessage(message) {
+  console.log('safeSendMessage called with:', message);
+  
   if (!isRuntimeAvailable()) {
     console.error('Chrome runtime not available');
     return null;
   }
+  
+  console.log('Chrome runtime available, sending message');
+  
   try {
     // Add timeout to prevent infinite loading
-    return await Promise.race([
+    const response = await Promise.race([
       chrome.runtime.sendMessage(message),
       new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Message timeout')), 10000)
+        setTimeout(() => reject(new Error('Message timeout after 10 seconds')), 10000)
       )
     ]);
+    
+    console.log('Message sent successfully, response:', response);
+    return response;
   } catch (error) {
     console.error('safeSendMessage error:', error);
     // Check if it's a context invalidated error
@@ -1806,7 +1814,7 @@ function renderPrivacyOverlay({ status, bullets = [], policyUrl = "", error = ""
     <div class="card">
       <div class="header" id="headerBtn">
         <div class="shield">🛡</div>
-        <div class="title">AI Privacy Analysis</div>
+        <div class="title">Debug Mode - Domain Info</div>
         <div class="chevron ${isCollapsed ? "" : "up"}" id="chevron">▲</div>
         <button class="close-btn" id="closeBtn" title="Dismiss">✕</button>
       </div>
@@ -1866,22 +1874,31 @@ function escapeHtml(str) {
  * Shows a loading overlay immediately, then updates with results.
  */
 async function fetchAndShowPrivacyPolicy(url) {
+  console.log('fetchAndShowPrivacyPolicy called with:', url);
+  
   if (!isRuntimeAvailable()) {
     console.error('Extension runtime not available');
     return;
   }
-  if (privacyOverlayState.loading) return;
+  if (privacyOverlayState.loading) {
+    console.log('Already loading, skipping');
+    return;
+  }
 
   privacyOverlayState.loading = true;
   privacyOverlayState.collapsed = false;
 
+  console.log('Showing loading overlay');
   // Show loading state immediately.
   renderPrivacyOverlay({ status: "loading" });
 
   try {
+    console.log('Sending message to background script');
     const response = await safeSendMessage({ type: "FETCH_PRIVACY_POLICY", url });
+    console.log('Received response:', response);
 
     if (!response) {
+      console.error('No response from background script');
       renderPrivacyOverlay({ 
         status: "error", 
         error: "Extension context unavailable. Try reloading the extension at chrome://extensions/" 
@@ -1890,10 +1907,12 @@ async function fetchAndShowPrivacyPolicy(url) {
     }
 
     if (!response.ok) {
-      renderPrivacyOverlay({ status: "error", error: response.error || "Could not retrieve privacy policy." });
+      console.error('Response not ok:', response.error);
+      renderPrivacyOverlay({ status: "error", error: response.error || "Could not retrieve domain info." });
       return;
     }
 
+    console.log('Rendering success overlay with bullets:', response.bullets);
     renderPrivacyOverlay({
       status: "ok",
       bullets: response.bullets,
@@ -1907,6 +1926,7 @@ async function fetchAndShowPrivacyPolicy(url) {
       error: "Extension error. Try reloading the extension at chrome://extensions/" 
     });
   } finally {
+    console.log('Setting loading to false');
     privacyOverlayState.loading = false;
   }
 }
@@ -1930,6 +1950,7 @@ function onUrlChange(newUrl) {
   if (!host || host === privacyOverlayState.currentHost) return;
   if (newUrl.startsWith("chrome") || newUrl.startsWith("about:") || newUrl.startsWith("moz-extension:")) return;
 
+  console.log('URL changed to:', newUrl, 'Domain:', host);
   privacyOverlayState.currentHost = host;
   fetchAndShowPrivacyPolicy(newUrl);
 }
