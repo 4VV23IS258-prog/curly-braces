@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API Documentation - Privacy Guard</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <h1>🔒 Privacy Guard</h1>
+            </div>
+            <ul class="nav-links">
+                <li><a href="/">Home</a></li>
+                <li><a href="/features">Features</a></li>
+                <li><a href="/why-us">Why Choose Us</a></li>
+                <li><a href="/api-docs">API Docs</a></li>
+                <li><a href="/extract">Extract Tool</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <section class="api-docs-hero">
+        <div class="container">
+            <h2>📚 API Documentation</h2>
+            <p>Extract hidden PII data from steganographic images</p>
+            <p class="subtitle">Comprehensive guide to using Privacy Guard's PII extraction API with code examples and best practices.</p>
+        </div>
+    </section>
+
+    <!-- API Documentation -->
+    <section class="api-docs">
+        <div class="container">
+
+            <!-- Overview -->
+            <div class="api-section">
+                <h3>🔍 Overview</h3>
+                <p>The Privacy Guard API allows you to extract original PII data that has been hidden in images using LSB steganography. This is useful for authorized recovery of sensitive information from protected documents.</p>
+                
+                <h4>Key Features:</h4>
+                <ul>
+                    <li>✅ Extract hidden PII from steganographic images</li>
+                    <li>✅ Verify image integrity and authenticity</li>
+                    <li>✅ Recover original data with image-based keys</li>
+                    <li>✅ Support for PNG and JPEG formats</li>
+                    <li>✅ Client-side processing for maximum security</li>
+                </ul>
+            </div>
+
+            <!-- Authentication -->
+            <div class="api-section">
+                <h3>🔐 Authentication</h3>
+                <p>The Privacy Guard API uses client-side processing. No API keys or authentication tokens are required. All processing happens in your browser for maximum security and privacy.</p>
+            </div>
+
+            <!-- Endpoints -->
+            <div class="api-section">
+                <h3>📡 Endpoints</h3>
+
+                <!-- Extract PII Endpoint -->
+                <div class="api-endpoint">
+                    <div>
+                        <span class="method-badge method-post">POST</span>
+                        <strong>/api/extract-pii</strong>
+                    </div>
+                    <p>Extract hidden PII data from a steganographic image.</p>
+
+                    <h4>Request Body:</h4>
+                    <div class="code-block">
+                        <code>{
+  "imageData": "data:image/png;base64,iVBORw0KGgoAAAANS...",
+  "imageKey": "00aqteo0"  // Optional: for verification
+}</code>
+                    </div>
+
+                    <h4>Parameters:</h4>
+                    <ul>
+                        <li><strong>imageData</strong> (required): Base64-encoded image data URL</li>
+                        <li><strong>imageKey</strong> (optional): Image key for verification</li>
+                    </ul>
+
+                    <h4>Response (Success):</h4>
+                    <div class="response-example">
+                        <code>{
+  "success": true,
+  "data": {
+    "header": "PG_PII_",
+    "version": "v1.0",
+    "timestamp": 1704067314548,
+    "pii": [
+      {
+        "id": "pii_1",
+        "text": "john@example.com",
+        "label": "email",
+        "bbox": {"x0": 10, "y0": 20, "x1": 150, "y1": 35},
+        "enabled": true
+      },
+      {
+        "id": "pii_2",
+        "text": "1234 5678 9012",
+        "label": "aadhaar",
+        "bbox": {"x0": 10, "y0": 50, "x1": 150, "y1": 65},
+        "enabled": true
+      }
+    ]
+  },
+  "imageKey": "00aqteo0",
+  "bitsExtracted": 1512,
+  "message": "Successfully extracted 2 PII records"
+}</code>
+                    </div>
+
+                    <h4>Response (Error):</h4>
+                    <div class="response-example">
+                        <code>{
+  "success": false,
+  "error": "Invalid data length detected. This image may not contain PII data."
+}</code>
+                    </div>
+
+                    <h4>Status Codes:</h4>
+                    <ul>
+                        <li><strong>200 OK:</strong> Extraction successful</li>
+                        <li><strong>400 Bad Request:</strong> Invalid image data or format</li>
+                        <li><strong>500 Internal Server Error:</strong> Server-side processing error</li>
+                    </ul>
+                </div>
+
+                <!-- Download Extension Endpoint -->
+                <div class="api-endpoint">
+                    <div>
+                        <span class="method-badge method-get">GET</span>
+                        <strong>/download-extension</strong>
+                    </div>
+                    <p>Get information about downloading the Privacy Guard extension.</p>
+
+                    <h4>Response:</h4>
+                    <div class="response-example">
+                        <code>{
+  "success": true,
+  "message": "Extension download information",
+  "downloadUrl": "https://chrome.google.com/webstore/detail/privacy-guard"
+}</code>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Data Structures -->
+            <div class="api-section">
+                <h3>📊 Data Structures</h3>
+
+                <h4>PII Object:</h4>
+                <div class="code-block">
+                    <code>{
+  "id": "unique_identifier",
+  "text": "sensitive_data_value",
+  "label": "email|phone|aadhaar|pan|ssn|custom",
+  "bbox": {
+    "x0": 10,      // Left coordinate
+    "y0": 20,      // Top coordinate
+    "x1": 150,     // Right coordinate
+    "y1": 35       // Bottom coordinate
+  },
+  "enabled": true  // Whether this PII was masked
+}</code>
+                </div>
+
+                <h4>Supported PII Labels:</h4>
+                <ul>
+                    <li><strong>email:</strong> Email addresses</li>
+                    <li><strong>phone:</strong> Phone numbers</li>
+                    <li><strong>aadhaar:</strong> Aadhaar numbers (12 digits with spaces)</li>
+                    <li><strong>pan:</strong> PAN card numbers</li>
+                    <li><strong>ssn:</strong> Social Security Numbers</li>
+                    <li><strong>custom:</strong> Custom regex patterns</li>
+                </ul>
+            </div>
+
+            <!-- Usage Examples -->
+            <div class="api-section">
+                <h3>💡 Usage Examples</h3>
+
+                <h4>JavaScript/Node.js:</h4>
+                <div class="code-block">
+                    <code>// Read image file
+const fileInput = document.getElementById('imageInput');
+const file = fileInput.files[0];
+
+// Convert to base64
+const reader = new FileReader();
+reader.onload = async (e) => {
+  const imageData = e.target.result;
+  
+  // Extract PII
+  const response = await fetch('/api/extract-pii', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ imageData })
+  });
+  
+  const result = await response.json();
+  
+  if (result.success) {
+    console.log('Extracted PII:', result.data.pii);
+    console.log('Image Key:', result.imageKey);
+  } else {
+    console.error('Extraction failed:', result.error);
+  }
+};
+
+reader.readAsDataURL(file);</code>
+                </div>
+
+                <h4>cURL:</h4>
+                <div class="code-block">
+                    <code>curl -X POST http://localhost:3000/api/extract-pii \
+  -H "Content-Type: application/json" \
+  -d '{
+    "imageData": "data:image/png;base64,iVBORw0KGgo..."
+  }'</code>
+                </div>
+
+                <h4>Python:</h4>
+                <div class="code-block">
+                    <code>import requests
+import base64
+
+# Read image file
+with open('protected_image.png', 'rb') as f:
+    image_data = base64.b64encode(f.read()).decode()
+    image_data_url = f"data:image/png;base64,{image_data}"
+
+# Extract PII
+response = requests.post('http://localhost:3000/api/extract-pii', json={
+    'imageData': image_data_url
+})
+
+result = response.json()
+
+if result['success']:
+    print(f"Extracted {len(result['data']['pii'])} PII records")
+    for pii in result['data']['pii']:
+        print(f"  - {pii['label']}: {pii['text']}")
+else:
+    print(f"Error: {result['error']}")</code>
+                </div>
+            </div>
+
+            <!-- Error Handling -->
+            <div class="api-section">
+                <h3>⚠️ Error Handling</h3>
+
+                <h4>Common Errors:</h4>
+                <ul>
+                    <li><strong>Invalid data length detected:</strong> The image doesn't contain valid steganographic data or the data is corrupted</li>
+                    <li><strong>Invalid magic header:</strong> The image was not created by Privacy Guard extension</li>
+                    <li><strong>Failed to parse extracted data:</strong> The extracted data is not valid JSON</li>
+                    <li><strong>Image too small:</strong> The image doesn't have enough capacity for the embedded data</li>
+                </ul>
+
+                <h4>Best Practices:</h4>
+                <ul>
+                    <li>Always check the <code>success</code> flag in the response</li>
+                    <li>Validate image format before sending (PNG or JPEG)</li>
+                    <li>Handle network errors and timeouts gracefully</li>
+                    <li>Implement retry logic for transient failures</li>
+                    <li>Log errors for debugging and monitoring</li>
+                </ul>
+            </div>
+
+            <!-- Security Considerations -->
+            <div class="api-section">
+                <h3>🔐 Security Considerations</h3>
+
+                <ul>
+                    <li><strong>Client-Side Processing:</strong> All extraction happens in your browser - no data is sent to servers</li>
+                    <li><strong>Image Validation:</strong> Always verify image integrity before extraction</li>
+                    <li><strong>Data Sensitivity:</strong> Extracted PII should be handled with care and appropriate security measures</li>
+                    <li><strong>HTTPS Only:</strong> Always use HTTPS when transmitting images or extracted data</li>
+                    <li><strong>Access Control:</strong> Implement proper authentication and authorization for extraction endpoints</li>
+                </ul>
+            </div>
+
+            <!-- Rate Limiting -->
+            <div class="api-section">
+                <h3>⏱️ Rate Limiting</h3>
+                <p>The Privacy Guard API does not enforce rate limiting for client-side processing. However, for server-side endpoints, the following limits apply:</p>
+                <ul>
+                    <li><strong>Requests per minute:</strong> 60 (per IP address)</li>
+                    <li><strong>Maximum image size:</strong> 50MB</li>
+                    <li><strong>Timeout:</strong> 30 seconds per request</li>
+                </ul>
+            </div>
+
+            <!-- Support -->
+            <div class="api-section">
+                <h3>📞 Support & Resources</h3>
+                <ul>
+                    <li><strong>Documentation:</strong> <a href="/features">Features & Capabilities</a></li>
+                    <li><strong>Extraction Tool:</strong> <a href="/extract">Try the extraction tool</a></li>
+                    <li><strong>GitHub:</strong> <a href="#">View source code and examples</a></li>
+                    <li><strong>Issues:</strong> <a href="#">Report bugs and request features</a></li>
+                    <li><strong>Email:</strong> support@privacyguard.dev</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h4>Privacy Guard</h4>
+                    <p>Protecting your sensitive data with advanced PII detection and steganography.</p>
+                </div>
+                <div class="footer-section">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="/features">Features</a></li>
+                        <li><a href="/why-us">Why Choose Us</a></li>
+                        <li><a href="/api-docs">API Docs</a></li>
+                        <li><a href="/extract">Extract Tool</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Resources</h4>
+                    <ul>
+                        <li><a href="#">Privacy Policy</a></li>
+                        <li><a href="#">Terms of Service</a></li>
+                        <li><a href="#">Contact Us</a></li>
+                        <li><a href="#">FAQ</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2024 Privacy Guard. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="/js/main.js"></script>
+</body>
+</html>

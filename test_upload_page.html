@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Upload Page for Steganography</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        .container { max-width: 600px; margin: 0 auto; }
+        .upload-area { 
+            border: 2px dashed #ccc; 
+            padding: 40px; 
+            text-align: center; 
+            margin: 20px 0;
+            border-radius: 10px;
+        }
+        .upload-area:hover { border-color: #007bff; }
+        input[type="file"] { margin: 20px 0; }
+        .instructions { 
+            background: #f8f9fa; 
+            padding: 20px; 
+            border-radius: 8px; 
+            margin: 20px 0;
+        }
+        .step { margin: 10px 0; padding: 10px; background: #e9ecef; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 Steganography Feature Test Page</h1>
+        
+        <div class="instructions">
+            <h2>📋 How to Test:</h2>
+            <div class="step">
+                <strong>Step 1:</strong> Make sure your Privacy Guard extension is loaded and active
+            </div>
+            <div class="step">
+                <strong>Step 2:</strong> Open browser console (F12) to see steganography logs
+            </div>
+            <div class="step">
+                <strong>Step 3:</strong> Upload an image with text/PII using the form below
+            </div>
+            <div class="step">
+                <strong>Step 4:</strong> Look for steganography messages in console like:
+                <br><code>🔒 Starting steganography process...</code>
+                <br><code>✅ Steganography embedding successful</code>
+            </div>
+        </div>
+
+        <div class="upload-area">
+            <h2>📤 Upload Test Image</h2>
+            <p>Upload an image containing text (like a screenshot with email, phone number, etc.)</p>
+            
+            <form id="testForm">
+                <input type="file" id="fileInput" accept="image/*" required>
+                <br>
+                <button type="submit">Upload Image</button>
+            </form>
+            
+            <div id="result" style="margin-top: 20px;"></div>
+        </div>
+
+        <div class="instructions">
+            <h2>🔍 What to Look For:</h2>
+            <ul>
+                <li><strong>PII Detection Modal:</strong> Should appear if PII is found</li>
+                <li><strong>Console Logs:</strong> Steganography process messages</li>
+                <li><strong>Firebase Logs:</strong> Key storage messages (if Firebase is set up)</li>
+                <li><strong>Final Image:</strong> Looks normal but contains hidden data</li>
+            </ul>
+        </div>
+
+        <div class="instructions">
+            <h2>🎯 Test Images to Try:</h2>
+            <ul>
+                <li>Screenshot of an email with email addresses</li>
+                <li>Business card image with phone numbers</li>
+                <li>Document with PAN/ID numbers</li>
+                <li>Any image with readable text</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('testForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const fileInput = document.getElementById('fileInput');
+            const file = fileInput.files[0];
+            
+            if (file) {
+                document.getElementById('result').innerHTML = `
+                    <div style="color: green; padding: 10px; background: #d4edda; border-radius: 5px;">
+                        ✅ File selected: ${file.name} (${(file.size/1024).toFixed(1)} KB)
+                        <br>Now watch the browser console for steganography logs!
+                        <br><em>The Privacy Guard extension should automatically scan this image.</em>
+                    </div>
+                `;
+                
+                console.log('🧪 Test file uploaded:', file.name);
+                console.log('🔍 Extension should now scan this image for PII...');
+            }
+        });
+    </script>
+</body>
+</html>

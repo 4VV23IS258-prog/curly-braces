@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PII Extraction Tool - Privacy Guard</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .upload-area {
+            border: 2px dashed #30363d;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            background: #0f1622;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .upload-area:hover {
+            border-color: #58a6ff;
+            background: #111723;
+        }
+        .upload-area.dragover {
+            border-color: #58a6ff;
+            background: #111723;
+            transform: scale(1.02);
+        }
+        .file-input { display: none; }
+        .image-preview {
+            max-width: 100%;
+            max-height: 400px;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .pii-item {
+            background: #0f1622;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+        .pii-label {
+            background: rgba(88,166,255,0.2);
+            color: #58a6ff;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            display: inline-block;
+            margin-bottom: 8px;
+        }
+        .pii-text {
+            font-family: 'Courier New', monospace;
+            background: #21262d;
+            padding: 8px 12px;
+            border-radius: 4px;
+            border: 1px solid #30363d;
+            color: #f0f6fc;
+            font-size: 14px;
+            word-break: break-all;
+        }
+        .metadata {
+            background: #0b1320;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 16px;
+            margin-top: 16px;
+        }
+        .metadata-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+        .metadata-label { color: #8b949e; }
+        .metadata-value {
+            color: #c9d1d9;
+            font-family: 'Courier New', monospace;
+        }
+        .status {
+            padding: 12px;
+            border-radius: 6px;
+            margin: 12px 0;
+            font-size: 14px;
+        }
+        .status.loading {
+            background: rgba(88,166,255,0.1);
+            border: 1px solid rgba(88,166,255,0.3);
+            color: #58a6ff;
+        }
+        .status.success {
+            background: rgba(46,160,67,0.1);
+            border: 1px solid rgba(46,160,67,0.3);
+            color: #2ea043;
+        }
+        .status.error {
+            background: rgba(248,81,73,0.1);
+            border: 1px solid rgba(248,81,73,0.3);
+            color: #f85149;
+        }
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #30363d;
+            border-top-color: #58a6ff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 8px;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <h1>🔒 Privacy Guard</h1>
+            </div>
+            <ul class="nav-links">
+                <li><a href="/">Home</a></li>
+                <li><a href="/features">Features</a></li>
+                <li><a href="/why-us">Why Choose Us</a></li>
+                <li><a href="/api-docs">API Docs</a></li>
+                <li><a href="/extract">Extract Tool</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Extraction Tool -->
+    <section class="extract-section">
+        <div class="container">
+            <h2>🔍 PII Extraction Tool</h2>
+            <p>Extract hidden PII data from steganographic images created by the Privacy Guard extension.</p>
+
+            <div class="card" style="background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 20px; margin: 20px 0;">
+                <div class="instructions" style="background: rgba(88,166,255,0.05); border: 1px solid rgba(88,166,255,0.2); border-radius: 8px; padding: 16px; margin-bottom: 20px;">
+                    <h3>📋 How to Use:</h3>
+                    <ul>
+                        <li>Upload an image that was processed by the Privacy Guard extension</li>
+                        <li>The tool will automatically detect if steganographic data is present</li>
+                        <li>Click "Extract PII Data" to reveal the original sensitive information</li>
+                        <li>View the recovered PII data with original text, labels, and positions</li>
+                    </ul>
+                </div>
+
+                <div class="upload-area" id="uploadArea">
+                    <div style="font-size: 48px; margin-bottom: 16px;">🖼️</div>
+                    <div style="font-size: 16px; margin-bottom: 8px;">Click to select image or drag & drop</div>
+                    <div style="font-size: 12px; color: #8b949e;">Supports PNG, JPG, JPEG files with embedded PII data</div>
+                    <input type="file" id="fileInput" class="file-input" accept="image/*">
+                </div>
+
+                <div id="previewSection" style="display: none; margin-top: 20px;">
+                    <h3>📷 Image Preview</h3>
+                    <img id="imagePreview" class="image-preview" alt="Uploaded image">
+                    
+                    <div style="display: flex; gap: 12px; margin: 16px 0; align-items: center;">
+                        <button id="extractBtn" class="btn btn-primary" style="flex: 1;">🔓 Extract PII Data</button>
+                        <button id="clearBtn" class="btn btn-secondary" style="flex: 1;">🗑️ Clear</button>
+                    </div>
+
+                    <div id="statusMessage"></div>
+                </div>
+
+                <div id="piiResults" style="display: none; margin-top: 20px;">
+                    <h3>🔐 Extracted PII Data</h3>
+                    <div id="piiList"></div>
+                    <div id="metadata" class="metadata"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h4>Privacy Guard</h4>
+                    <p>Protecting your sensitive data with advanced PII detection and steganography.</p>
+                </div>
+                <div class="footer-section">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="/features">Features</a></li>
+                        <li><a href="/why-us">Why Choose Us</a></li>
+                        <li><a href="/api-docs">API Docs</a></li>
+                        <li><a href="/extract">Extract Tool</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Resources</h4>
+                    <ul>
+                        <li><a href="#">Privacy Policy</a></li>
+                        <li><a href="#">Terms of Service</a></li>
+                        <li><a href="#">Contact Us</a></li>
+                        <li><a href="#">FAQ</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2024 Privacy Guard. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Steganography extraction code (same as in pii_extraction_tool.html)
+        const STEGO_CONFIG = {
+            MAGIC_HEADER: "PG_PII_",
+            VERSION: "v1.0",
+            BITS_PER_CHANNEL: 2,
+            CHANNELS: ['r', 'g', 'b'],
+        };
+
+        class PIIExtractor {
+            generateImageKey(imageData) {
+                let hash = 0;
+                const sample = imageData.slice(0, 1000);
+                for (let i = 0; i < sample.length; i++) {
+                    const char = sample[i];
+                    hash = ((hash << 5) - hash) + char;
+                    hash = hash & hash;
+                }
+                return Math.abs(hash).toString(36).padStart(8, '0');
+            }
+
+            binaryToString(binary) {
+                const bytes = binary.match(/.{8}/g) || [];
+                return bytes.map(byte => String.fromCharCode(parseInt(byte, 2))).join('');
+            }
+
+            async extractPIIFromImage(canvas) {
+                try {
+                    const ctx = canvas.getContext('2d');
+                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const pixels = imageData.data;
+                    
+                    const imageKey = this.generateImageKey(pixels);
+                    const bitsPerChannel = STEGO_CONFIG.BITS_PER_CHANNEL;
+                    const mask = (1 << bitsPerChannel) - 1;
+                    
+                    // Extract first 32 bits for length
+                    let extractedBits = '';
+                    for (let i = 0; i < pixels.length && extractedBits.length < 32; i += 4) {
+                        for (let channel = 0; channel < 3 && extractedBits.length < 32; channel++) {
+                            const pixelIndex = i + channel;
+                            const pixelValue = pixels[pixelIndex];
+                            const extractedValue = pixelValue & mask;
+                            const bits = extractedValue.toString(2).padStart(bitsPerChannel, '0');
+                            extractedBits += bits;
+                        }
+                    }
+                    
+                    if (extractedBits.length < 32) {
+                        throw new Error('Image too small to contain steganographic data');
+                    }
+                    
+                    const lengthBinary = extractedBits.substring(0, 32);
+                    const dataLength = parseInt(lengthBinary, 2);
+                    
+                    if (dataLength <= 0 || dataLength > 50000) {
+                        throw new Error(`Invalid data length detected: ${dataLength}. This image may not contain PII data.`);
+                    }
+                    
+                    // Extract all data
+                    const totalBitsNeeded = 32 + (dataLength * 8);
+                    extractedBits = '';
+                    let dataIndex = 0;
+                    
+                    for (let i = 0; i < pixels.length && dataIndex < totalBitsNeeded; i += 4) {
+                        for (let channel = 0; channel < 3 && dataIndex < totalBitsNeeded; channel++) {
+                            const pixelIndex = i + channel;
+                            if (dataIndex + bitsPerChannel <= totalBitsNeeded) {
+                                const pixelValue = pixels[pixelIndex];
+                                const extractedValue = pixelValue & mask;
+                                const bits = extractedValue.toString(2).padStart(bitsPerChannel, '0');
+                                extractedBits += bits;
+                                dataIndex += bitsPerChannel;
+                            }
+                        }
+                    }
+                    
+                    if (extractedBits.length < totalBitsNeeded) {
+                        throw new Error(`Insufficient data extracted. Got ${extractedBits.length} bits, needed ${totalBitsNeeded} bits.`);
+                    }
+                    
+                    const jsonBinary = extractedBits.substring(32, 32 + (dataLength * 8));
+                    const jsonString = this.binaryToString(jsonBinary);
+                    
+                    let extractedData = JSON.parse(jsonString);
+                    
+                    if (!extractedData.header || extractedData.header !== STEGO_CONFIG.MAGIC_HEADER) {
+                        throw new Error(`Invalid magic header. This image may not contain PII data from Privacy Guard extension.`);
+                    }
+                    
+                    if (!extractedData.pii || !Array.isArray(extractedData.pii)) {
+                        throw new Error('Invalid PII data structure found.');
+                    }
+                    
+                    return {
+                        success: true,
+                        imageKey: imageKey,
+                        data: extractedData,
+                        bitsExtracted: dataIndex,
+                        message: `Successfully extracted ${extractedData.pii.length} PII records`
+                    };
+                    
+                } catch (error) {
+                    throw error;
+                }
+            }
+        }
+
+        // UI Logic
+        let currentImage = null;
+        let extractor = new PIIExtractor();
+
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const previewSection = document.getElementById('previewSection');
+        const imagePreview = document.getElementById('imagePreview');
+        const extractBtn = document.getElementById('extractBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const statusMessage = document.getElementById('statusMessage');
+        const piiResults = document.getElementById('piiResults');
+        const piiList = document.getElementById('piiList');
+        const metadata = document.getElementById('metadata');
+
+        function showStatus(message, type = 'info') {
+            statusMessage.innerHTML = `<div class="status ${type}">${message}</div>`;
+        }
+
+        function handleFile(file) {
+            if (!file.type.startsWith('image/')) {
+                showStatus('❌ Please select a valid image file (PNG, JPG, JPEG)', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                imagePreview.src = e.target.result;
+                imagePreview.onload = function() {
+                    currentImage = this;
+                    previewSection.style.display = 'block';
+                    extractBtn.disabled = false;
+                    statusMessage.innerHTML = '';
+                    piiResults.style.display = 'none';
+                };
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function extractPII() {
+            if (!currentImage) {
+                showStatus('❌ No image loaded', 'error');
+                return;
+            }
+
+            extractBtn.disabled = true;
+            showStatus('<span class="spinner"></span>Extracting PII data from image...', 'loading');
+
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = currentImage.naturalWidth;
+                canvas.height = currentImage.naturalHeight;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(currentImage, 0, 0);
+
+                const result = await extractor.extractPIIFromImage(canvas);
+
+                if (result.success) {
+                    showStatus(`✅ ${result.message}`, 'success');
+                    displayPIIResults(result);
+                } else {
+                    showStatus('❌ No PII data found in this image', 'error');
+                }
+
+            } catch (error) {
+                showStatus(`❌ Extraction failed: ${error.message}`, 'error');
+            } finally {
+                extractBtn.disabled = false;
+            }
+        }
+
+        function displayPIIResults(result) {
+            const { data, imageKey, bitsExtracted } = result;
+            
+            piiList.innerHTML = '';
+            
+            data.pii.forEach((pii, index) => {
+                const piiItem = document.createElement('div');
+                piiItem.className = 'pii-item';
+                piiItem.innerHTML = `
+                    <div style="margin-bottom: 8px;">
+                        <span class="pii-label">${pii.label}</span>
+                    </div>
+                    <div class="pii-text">${pii.text}</div>
+                    ${pii.bbox ? `
+                        <div style="margin-top: 8px; font-size: 12px; color: #8b949e;">
+                            Position: (${Math.round(pii.bbox.x0)}, ${Math.round(pii.bbox.y0)}) to (${Math.round(pii.bbox.x1)}, ${Math.round(pii.bbox.y1)})
+                        </div>
+                    ` : ''}
+                `;
+                piiList.appendChild(piiItem);
+            });
+
+            metadata.innerHTML = `
+                <h3>📊 Extraction Metadata</h3>
+                <div class="metadata-item">
+                    <span class="metadata-label">Image Key:</span>
+                    <span class="metadata-value">${imageKey}</span>
+                </div>
+                <div class="metadata-item">
+                    <span class="metadata-label">Data Version:</span>
+                    <span class="metadata-value">${data.version}</span>
+                </div>
+                <div class="metadata-item">
+                    <span class="metadata-label">Embedded Timestamp:</span>
+                    <span class="metadata-value">${new Date(data.timestamp).toLocaleString()}</span>
+                </div>
+                <div class="metadata-item">
+                    <span class="metadata-label">PII Records Found:</span>
+                    <span class="metadata-value">${data.pii.length}</span>
+                </div>
+                <div class="metadata-item">
+                    <span class="metadata-label">Bits Extracted:</span>
+                    <span class="metadata-value">${bitsExtracted}</span>
+                </div>
+            `;
+
+            piiResults.style.display = 'block';
+        }
+
+        function clearAll() {
+            currentImage = null;
+            fileInput.value = '';
+            previewSection.style.display = 'none';
+            piiResults.style.display = 'none';
+            statusMessage.innerHTML = '';
+        }
+
+        // Event listeners
+        uploadArea.addEventListener('click', () => fileInput.click());
+
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+
+        extractBtn.addEventListener('click', extractPII);
+        clearBtn.addEventListener('click', clearAll);
+    </script>
+</body>
+</html>

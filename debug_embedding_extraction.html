@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Debug Embedding vs Extraction</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f0f0f0; }
+        .test { margin: 20px 0; padding: 15px; border: 1px solid #ccc; background: white; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; cursor: pointer; }
+        canvas { border: 1px solid #000; margin: 10px 0; }
+        .log { background: #f8f9fa; padding: 10px; font-family: monospace; font-size: 12px; max-height: 300px; overflow-y: auto; white-space: pre-wrap; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Debug Embedding vs Extraction</h1>
+    
+    <div class="test">
+        <h2>Test: Embed and Extract with Same Algorithm</h2>
+        <button onclick="runTest()">Run Embed/Extract Test</button>
+        <canvas id="testCanvas" width="300" height="150"></canvas>
+        <div id="result"></div>
+        <div id="log" class="log"></div>
+    </div>
+
+    <script>
+        let logs = [];
+
+        function log(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            const logMessage = `[${timestamp}] ${message}`;
+            logs.push(logMessage);
+            document.getElementById('log').textContent = logs.join('\n');
+            console.log(logMessage);
+        }
+
+        function clearLogs() {
+            logs = [];
+        }
+
+        // EXACT same algorithm as embedded in content.js
+        const STEGO_CONFIG = {
+            MAGIC_HEADER: "PG_PII_",
+            VERSION: "v1.0",
+            BITS_PER_CHANNEL: 2,
+            CHANNELS: ['r', 'g', 'b'],
+        };
+
+        class TestSteganography {
+            generateImageKey(imageData) {
+                let hash = 0;
+                const sample = imageData.slice(0, 1000);
+                for (let i = 0; i < sample.length; i++) {
+                    const char = sample[i];
+                    hash = ((hash << 5) - hash) + char;
+                    hash = hash & hash;
+                }
+                return Math.abs(hash).toString(36).padStart(8, '0');
+            }
+
+            stringToBinary(str) {
+                return str.split('').map(char => 
+                    char.charCodeAt(0).toString(2).padStart(8, '0')
+                ).join('');
+            }
+
+            binaryToString(binary) {
+                const bytes = binary.match(/.{8}/g) || [];
+                return bytes.map(byte => String.fromCharCode(parseInt(byte, 2))).join('');
+            }
+
+            preparePIIData(piiFindings) {
+                const data = {
+                    header: STEGO_CONFIG.MAGIC_HEADER,
+                    version: STEGO_CONFIG.VERSION,
+                    timestamp: Date.now(),
+                    pii: piiFindings.map(finding => ({
+                        id: finding.id,
+                        text: finding.text,
+                        label: finding.label,
+                        bbox: finding.bbox,
+                        enabled: finding.enabled
+                    }))
+                };
+
+                const jsonString = JSON.stringify(data);
+                const binaryData = this.stringToBinary(jsonString);
+                const lengthBinary = jsonString.length.toString(2).padStart(32, '0');
+                
+                log(`JSON: ${jsonString}`);
+                log(`JSON length: ${jsonString.length}`);
+                log(`Length binary: ${lengthBinary}`);
+                log(`Binary data length: ${binaryData.length}`);
+                
+                return lengthBinary + binaryData;
+            }
+
+            async embedPIIIntoImage(canvas, piiFindings) {
+                log('🔒 EMBED: Starting...');
+                
+                const ctx = canvas.getContext('2d');
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const pixels = imageData.data;
+                
+                const imageKey = this.generateImageKey(pixels);
+                log(`EMBED: Image key: ${imageKey}`);
+                
+                const binaryData = this.preparePIIData(piiFindings);
+                log(`EMBED: Total bits: ${binaryData.length}`);
+                
+                let dataIndex = 0;
+                const bitsPerChannel = STEGO_CONFIG.BITS_PER_CHANNEL;
+                const mask = (1 << bitsPerChannel) - 1;
+                
+                log(`EMBED: Mask: ${mask}, bits per channel: ${bitsPerChannel}`);
+                
+                // Log first few embedding operations
+                for (let i = 0; i < pixels.length && dataIndex < binaryData.length; i += 4) {
+                    for (let channel = 0; channel < 3 && dataIndex < binaryData.length; channel++) {
+                        const pixelIndex = i + channel;
+                        
+                        if (dataIndex + bitsPerChannel <= binaryData.length) {
+                            const bitsToEmbed = binaryData.substring(dataIndex, dataIndex + bitsPerChannel);
+                            const bitsValue = parseInt(bitsToEmbed, 2);
+                            
+                            const original = pixels[pixelIndex];
+                            pixels[pixelIndex] = (pixels[pixelIndex] & ~mask) | bitsValue;
+                            
+                            if (dataIndex < 64) {
+                                log(`EMBED[${dataIndex}]: Pixel[${pixelIndex}] ${original} -> ${pixels[pixelIndex]} (bits: ${bitsToEmbed})`);
+                            }
+                            
+                            dataIndex += bitsPerChannel;
+                        }
+                    }
+                }
+                
+                ctx.putImageData(imageData, 0, 0);
+                log(`EMBED: Completed, ${dataIndex} bits embedded`);
+                
+                return {
+                    success: true,
+                    imageKey: imageKey,
+                    bitsEmbedded: dataIndex,
+                    piiCount: piiFindings.length
+                };
+            }
+
+            async extractPIIFromImage(canvas) {
+                log('🔍 EXTRACT: Starting...');
+                
+                const ctx = canvas.getContext('2d');
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const pixels = imageData.data;
+                
+                const imageKey = this.generateImageKey(pixels);
+                log(`EXTRACT: Image key: ${imageKey}`);
+                
+                const bitsPerChannel = STEGO_CONFIG.BITS_PER_CHANNEL;
+                const mask = (1 << bitsPerChannel) - 1;
+                
+                log(`EXTRACT: Mask: ${mask}, bits per channel: ${bitsPerChannel}`);
+                
+                // Extract first 32 bits for length
+                let extractedBits = '';
+                let dataIndex = 0;
+                
+                for (let i = 0; i < pixels.length && extractedBits.length < 32; i += 4) {
+                    for (let channel = 0; channel < 3 && extractedBits.length < 32; channel++) {
+                        const pixelIndex = i + channel;
+                        
+                        const pixelValue = pixels[pixelIndex];
+                        const extractedValue = pixelValue & mask;
+                        const bits = extractedValue.toString(2).padStart(bitsPerChannel, '0');
+                        extractedBits += bits;
+                        
+                        if (extractedBits.length <= 32) {
+                            log(`EXTRACT[${extractedBits.length-bitsPerChannel}]: Pixel[${pixelIndex}] ${pixelValue} -> ${extractedValue} (bits: ${bits})`);
+                        }
+                    }
+                }
+                
+                const lengthBinary = extractedBits.substring(0, 32);
+                const dataLength = parseInt(lengthBinary, 2);
+                
+                log(`EXTRACT: Length binary: ${lengthBinary}`);
+                log(`EXTRACT: Data length: ${dataLength}`);
+                
+                if (dataLength <= 0 || dataLength > 10000) {
+                    throw new Error(`Invalid length: ${dataLength}`);
+                }
+                
+                // Extract all data
+                const totalBits = 32 + (dataLength * 8);
+                extractedBits = '';
+                dataIndex = 0;
+                
+                for (let i = 0; i < pixels.length && dataIndex < totalBits; i += 4) {
+                    for (let channel = 0; channel < 3 && dataIndex < totalBits; channel++) {
+                        const pixelIndex = i + channel;
+                        
+                        if (dataIndex + bitsPerChannel <= totalBits) {
+                            const pixelValue = pixels[pixelIndex];
+                            const extractedValue = pixelValue & mask;
+                            const bits = extractedValue.toString(2).padStart(bitsPerChannel, '0');
+                            extractedBits += bits;
+                            dataIndex += bitsPerChannel;
+                        }
+                    }
+                }
+                
+                log(`EXTRACT: Total bits extracted: ${extractedBits.length}`);
+                
+                const jsonBinary = extractedBits.substring(32, 32 + (dataLength * 8));
+                const jsonString = this.binaryToString(jsonBinary);
+                
+                log(`EXTRACT: JSON: ${jsonString}`);
+                
+                const data = JSON.parse(jsonString);
+                
+                if (data.header !== STEGO_CONFIG.MAGIC_HEADER) {
+                    throw new Error(`Wrong header: ${data.header}`);
+                }
+                
+                log(`EXTRACT: Success, ${data.pii.length} PII records`);
+                return { success: true, data, imageKey };
+            }
+        }
+
+        async function runTest() {
+            clearLogs();
+            
+            try {
+                const canvas = document.getElementById('testCanvas');
+                const ctx = canvas.getContext('2d');
+                
+                // Create simple image
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, 300, 150);
+                ctx.fillStyle = '#000000';
+                ctx.font = '14px Arial';
+                ctx.fillText('Test: john@example.com', 10, 30);
+                
+                const steganography = new TestSteganography();
+                
+                // Test PII data
+                const piiData = [
+                    {
+                        id: 'test1',
+                        text: 'john@example.com',
+                        label: 'email',
+                        bbox: { x0: 10, y0: 20, x1: 150, y1: 35 },
+                        enabled: true
+                    }
+                ];
+                
+                // Embed
+                const embedResult = await steganography.embedPIIIntoImage(canvas, piiData);
+                log(`EMBED RESULT: ${JSON.stringify(embedResult)}`);
+                
+                // Extract
+                const extractResult = await steganography.extractPIIFromImage(canvas);
+                log(`EXTRACT RESULT: ${JSON.stringify(extractResult)}`);
+                
+                if (extractResult.success && extractResult.data.pii[0].text === 'john@example.com') {
+                    document.getElementById('result').innerHTML = '<div style="color: green;">✅ SUCCESS: Embed and extract match perfectly!</div>';
+                } else {
+                    document.getElementById('result').innerHTML = '<div style="color: red;">❌ MISMATCH: Embed and extract do not match</div>';
+                }
+                
+            } catch (error) {
+                log(`❌ ERROR: ${error.message}`);
+                document.getElementById('result').innerHTML = `<div style="color: red;">❌ ERROR: ${error.message}</div>`;
+            }
+        }
+    </script>
+</body>
+</html>

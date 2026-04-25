@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simple Steganography Test</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 20px; 
+            background: #f5f5f5;
+        }
+        .container { 
+            max-width: 800px; 
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .section { 
+            margin: 20px 0; 
+            padding: 15px; 
+            border: 1px solid #ddd; 
+            border-radius: 8px; 
+            background: #fafafa;
+        }
+        .result { 
+            margin-top: 15px; 
+            padding: 10px; 
+            border-radius: 5px; 
+        }
+        .success { background: #d4edda; border: 1px solid #c3e6cb; color: #155724; }
+        .error { background: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; }
+        .info { background: #d1ecf1; border: 1px solid #bee5eb; color: #0c5460; }
+        .warning { background: #fff3cd; border: 1px solid #ffeaa7; color: #856404; }
+        
+        button { 
+            padding: 10px 20px; 
+            margin: 5px; 
+            background: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer;
+            font-size: 14px;
+        }
+        button:hover { background: #0056b3; }
+        button:disabled { background: #6c757d; cursor: not-allowed; }
+        
+        .debug { 
+            background: #f8f9fa; 
+            padding: 15px; 
+            margin: 10px 0; 
+            border-radius: 5px; 
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            border-left: 4px solid #007bff;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .pii-data { 
+            background: #fff3cd; 
+            padding: 15px; 
+            margin: 10px 0; 
+            border-radius: 5px;
+            border-left: 4px solid #ffc107;
+        }
+        
+        .steganography-info { 
+            background: #d4edda; 
+            padding: 15px; 
+            margin: 10px 0; 
+            border-radius: 5px;
+            border-left: 4px solid #28a745;
+        }
+
+        input[type="file"] {
+            padding: 8px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            width: 100%;
+        }
+
+        canvas {
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            margin: 10px 0;
+            max-width: 100%;
+        }
+
+        .step-number {
+            background: #007bff;
+            color: white;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 10px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔒 Steganography Feature Test</h1>
+        <p>This demonstrates how PII data can be hidden inside images using steganography techniques.</p>
+
+        <div class="section">
+            <h2><span class="step-number">1</span>Upload Test Image (Optional)</h2>
+            <input type="file" id="imageInput" accept="image/*">
+            <canvas id="testCanvas" width="400" height="200" style="display:none;"></canvas>
+            <div id="imageStatus" class="info">No image uploaded - will use test canvas</div>
+        </div>
+
+        <div class="section">
+            <h2><span class="step-number">2</span>Simulate PII Detection</h2>
+            <button onclick="simulatePII()" id="piiBtn">Generate Test PII Data</button>
+            <div id="piiResults"></div>
+        </div>
+
+        <div class="section">
+            <h2><span class="step-number">3</span>Test Steganography Concept</h2>
+            <button onclick="testSteganography()" id="stegoBtn" disabled>Simulate Data Hiding</button>
+            <div id="stegoResults"></div>
+        </div>
+
+        <div class="section">
+            <h2><span class="step-number">4</span>Debug Information</h2>
+            <div id="debugInfo" class="debug">Ready to test steganography...<br></div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let testPIIData = [];
+        let debugCount = 0;
+
+        // Debug logging function
+        function debugLog(message) {
+            debugCount++;
+            const timestamp = new Date().toLocaleTimeString();
+            const debugDiv = document.getElementById('debugInfo');
+            debugDiv.innerHTML += `${debugCount}. [${timestamp}] ${message}<br>`;
+            debugDiv.scrollTop = debugDiv.scrollHeight;
+            console.log(`[Steganography Test] ${message}`);
+        }
+
+        // Initialize
+        window.onload = function() {
+            debugLog('🚀 Steganography test page loaded');
+            debugLog('✅ All functions initialized successfully');
+            
+            // Create a test canvas with some content
+            createTestCanvas();
+        };
+
+        function createTestCanvas() {
+            const canvas = document.getElementById('testCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Create a simple test image
+            ctx.fillStyle = '#f0f8ff';
+            ctx.fillRect(0, 0, 400, 200);
+            
+            ctx.fillStyle = '#333';
+            ctx.font = '16px Arial';
+            ctx.fillText('Test Image for Steganography', 50, 50);
+            ctx.fillText('Email: john.doe@example.com', 50, 80);
+            ctx.fillText('Phone: +1-555-123-4567', 50, 110);
+            ctx.fillText('PAN: ABCDE1234F', 50, 140);
+            
+            debugLog('🎨 Test canvas created with sample PII data');
+        }
+
+        // Handle image upload
+        document.getElementById('imageInput').addEventListener('change', function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            debugLog('📁 Image file selected: ' + file.name);
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.getElementById('testCanvas');
+                    const ctx = canvas.getContext('2d');
+                    
+                    canvas.width = Math.min(img.width, 600);
+                    canvas.height = Math.min(img.height, 400);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                    
+                    canvas.style.display = 'block';
+                    
+                    document.getElementById('imageStatus').innerHTML = 
+                        `✅ Image loaded: ${canvas.width}x${canvas.height} pixels`;
+                    
+                    debugLog(`🖼️ Custom image loaded: ${canvas.width}x${canvas.height}`);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        function simulatePII() {
+            debugLog('🔍 Starting PII simulation...');
+            
+            try {
+                // Generate test PII data
+                testPIIData = [
+                    {
+                        id: 'test_email_1',
+                        text: 'john.doe@example.com',
+                        label: 'email',
+                        bbox: { x0: 50, y0: 65, x1: 200, y1: 85 },
+                        enabled: true
+                    },
+                    {
+                        id: 'test_phone_1',
+                        text: '+1-555-123-4567',
+                        label: 'phone',
+                        bbox: { x0: 50, y0: 95, x1: 180, y1: 115 },
+                        enabled: true
+                    },
+                    {
+                        id: 'test_pan_1',
+                        text: 'ABCDE1234F',
+                        label: 'pan',
+                        bbox: { x0: 50, y0: 125, x1: 150, y1: 145 },
+                        enabled: true
+                    }
+                ];
+
+                debugLog(`📊 Generated ${testPIIData.length} test PII findings`);
+
+                // Display PII results
+                let html = '<div class="pii-data">';
+                html += '<h3>🔍 Simulated PII Findings:</h3>';
+                html += '<ul>';
+                testPIIData.forEach(pii => {
+                    html += `<li><strong>${pii.label.toUpperCase()}:</strong> ${pii.text}</li>`;
+                });
+                html += '</ul>';
+                html += `<p><strong>Total findings:</strong> ${testPIIData.length}</p>`;
+                html += '<p><em>This data would normally be detected by OCR in the real extension.</em></p>';
+                html += '</div>';
+
+                document.getElementById('piiResults').innerHTML = html;
+                document.getElementById('stegoBtn').disabled = false;
+                
+                debugLog('✅ PII simulation complete - steganography test enabled');
+
+            } catch (error) {
+                debugLog('❌ Error in PII simulation: ' + error.message);
+                showResult('piiResults', '❌ PII simulation failed: ' + error.message, 'error');
+            }
+        }
+
+        function testSteganography() {
+            debugLog('🔒 Starting steganography simulation...');
+            
+            if (testPIIData.length === 0) {
+                debugLog('❌ No PII data available for testing');
+                showResult('stegoResults', '❌ Please generate PII data first', 'error');
+                return;
+            }
+
+            try {
+                showResult('stegoResults', '🔄 Simulating steganography process...', 'info');
+                
+                // Simulate the steganography process
+                setTimeout(() => {
+                    const result = simulateDataHiding();
+                    displaySteganographyResults(result);
+                }, 1000);
+
+            } catch (error) {
+                debugLog('❌ Steganography simulation error: ' + error.message);
+                showResult('stegoResults', '❌ Error: ' + error.message, 'error');
+            }
+        }
+
+        function simulateDataHiding() {
+            debugLog('🎭 Simulating LSB steganography embedding...');
+            
+            // Generate test results
+            const imageId = 'test_img_' + Date.now().toString(36);
+            const secretKey = generateSecretKey();
+            const piiJson = JSON.stringify(testPIIData);
+            const bitsNeeded = piiJson.length * 8;
+            
+            debugLog(`🔑 Generated secret key: ${secretKey.substring(0, 8)}...`);
+            debugLog(`📦 PII data size: ${piiJson.length} characters (${bitsNeeded} bits)`);
+            debugLog(`🎯 Simulating embedding in image pixels...`);
+            
+            // Simulate capacity check
+            const canvas = document.getElementById('testCanvas');
+            const totalPixels = canvas.width * canvas.height;
+            const availableBits = totalPixels * 6; // 2 bits per RGB channel
+            
+            debugLog(`📊 Image capacity: ${totalPixels} pixels = ${availableBits} bits available`);
+            
+            if (bitsNeeded > availableBits) {
+                throw new Error(`Image too small: need ${bitsNeeded} bits, have ${availableBits} bits`);
+            }
+            
+            debugLog('✅ Capacity check passed - sufficient space for data');
+            debugLog('🔧 Simulating LSB modification of pixels...');
+            
+            return {
+                success: true,
+                imageId: imageId,
+                secretKey: secretKey,
+                bitsEmbedded: bitsNeeded,
+                piiCount: testPIIData.length,
+                imageSize: `${canvas.width}x${canvas.height}`,
+                capacityUsed: ((bitsNeeded / availableBits) * 100).toFixed(2)
+            };
+        }
+
+        function generateSecretKey() {
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+            let key = '';
+            for (let i = 0; i < 32; i++) {
+                key += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return key;
+        }
+
+        function displaySteganographyResults(result) {
+            debugLog('📋 Displaying steganography results...');
+            
+            let html = '<div class="steganography-info">';
+            html += '<h3>✅ Steganography Simulation Complete!</h3>';
+            html += `<p><strong>Image ID:</strong> ${result.imageId}</p>`;
+            html += `<p><strong>Secret Key:</strong> ${result.secretKey.substring(0, 16)}... (truncated for security)</p>`;
+            html += `<p><strong>Data Embedded:</strong> ${result.bitsEmbedded} bits</p>`;
+            html += `<p><strong>PII Records:</strong> ${result.piiCount}</p>`;
+            html += `<p><strong>Image Size:</strong> ${result.imageSize} pixels</p>`;
+            html += `<p><strong>Capacity Used:</strong> ${result.capacityUsed}%</p>`;
+            html += '</div>';
+
+            html += '<div class="info">';
+            html += '<h4>🔍 What Would Happen in Real Implementation:</h4>';
+            html += '<ul>';
+            html += '<li><strong>LSB Embedding:</strong> PII data converted to binary and embedded in least significant bits</li>';
+            html += '<li><strong>Pixel Modification:</strong> RGB values changed by ±1-3 (imperceptible to human eye)</li>';
+            html += '<li><strong>Firebase Storage:</strong> Secret key stored securely in cloud database</li>';
+            html += '<li><strong>Visual Result:</strong> Image looks identical but contains hidden data</li>';
+            html += '<li><strong>Security:</strong> Data can only be extracted with the secret key</li>';
+            html += '</ul>';
+            html += '</div>';
+
+            html += '<div class="warning">';
+            html += '<h4>⚠️ Important Notes:</h4>';
+            html += '<ul>';
+            html += '<li>This is a <strong>simulation</strong> - no actual steganography was performed</li>';
+            html += '<li>Real implementation would modify actual pixel values</li>';
+            html += '<li>Firebase integration required for production use</li>';
+            html += '<li>Extension integration handles this automatically during PII redaction</li>';
+            html += '</ul>';
+            html += '</div>';
+
+            document.getElementById('stegoResults').innerHTML = html;
+            debugLog('✅ Steganography simulation results displayed successfully');
+        }
+
+        function showResult(elementId, message, type) {
+            const element = document.getElementById(elementId);
+            if (element) {
+                element.innerHTML = `<div class="result ${type}">${message}</div>`;
+            }
+        }
+
+        // Test function availability
+        debugLog('🧪 Testing function availability...');
+        if (typeof simulatePII === 'function') {
+            debugLog('✅ simulatePII function available');
+        }
+        if (typeof testSteganography === 'function') {
+            debugLog('✅ testSteganography function available');
+        }
+    </script>
+</body>
+</html>

@@ -25,7 +25,7 @@ const BASE_PATTERNS = [
   { key: "email", regex: /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi },
   { key: "phone", regex: /\b(?:\+91[-\s]?)?[6-9]\d{9}\b/g },
   { key: "pan", regex: /\b[A-Z]{5}[0-9]{4}[A-Z]\b/gi },
-  { key: "aadhaar", regex: /\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g }
+  { key: "aadhaar", regex: /\b\d{4}\s\d{4}\s\d{4}\b/g }
 ];
 
 const verhoeffD = [
@@ -717,6 +717,192 @@ function runOfflineOcr(file) {
   });
 }
 
+// Load steganography module
+let steganographyLoaded = false;
+let LSBSteganography = null;
+
+// Embed steganography code directly to avoid loading issues
+const STEGO_CONFIG = {
+  MAGIC_HEADER: "PG_PII_",
+  VERSION: "v1.0",
+  BITS_PER_CHANNEL: 2,
+  CHANNELS: ['r', 'g', 'b'],
+};
+
+class EmbeddedLSBSteganography {
+  constructor() {
+    console.log('🔧 DEBUG: EmbeddedLSBSteganography constructor called');
+  }
+
+  generateImageKey(imageData) {
+    let hash = 0;
+    const sample = imageData.slice(0, 1000);
+    for (let i = 0; i < sample.length; i++) {
+      const char = sample[i];
+      hash = ((hash << 5) - hash) + char;
+      hash = hash & hash;
+    }
+    return Math.abs(hash).toString(36).padStart(8, '0');
+  }
+
+  stringToBinary(str) {
+    console.log('🔧 DEBUG: stringToBinary called with string length:', str.length);
+    const result = str.split('').map(char => {
+      const code = char.charCodeAt(0);
+      const binary = code.toString(2).padStart(8, '0');
+      return binary;
+    }).join('');
+    console.log('🔧 DEBUG: stringToBinary result length:', result.length);
+    return result;
+  }
+
+  binaryToString(binary) {
+    const bytes = binary.match(/.{8}/g) || [];
+    return bytes.map(byte => String.fromCharCode(parseInt(byte, 2))).join('');
+  }
+
+  preparePIIData(piiFindings) {
+    console.log('🔧 DEBUG: preparePIIData called with', piiFindings.length, 'findings');
+    
+    const data = {
+      header: STEGO_CONFIG.MAGIC_HEADER,
+      version: STEGO_CONFIG.VERSION,
+      timestamp: Date.now(),
+      pii: piiFindings.map(finding => ({
+        id: finding.id,
+        text: finding.text,
+        label: finding.label,
+        bbox: finding.bbox,
+        enabled: finding.enabled
+      }))
+    };
+
+    console.log('🔧 DEBUG: Data object created:', data);
+    
+    const jsonString = JSON.stringify(data);
+    console.log('🔧 DEBUG: JSON string created, length:', jsonString.length);
+    console.log('🔧 DEBUG: JSON string (first 100 chars):', jsonString.substring(0, 100));
+    
+    const binaryData = this.stringToBinary(jsonString);
+    console.log('🔧 DEBUG: Binary data created, length:', binaryData.length);
+    
+    const lengthBinary = jsonString.length.toString(2).padStart(32, '0');
+    console.log('🔧 DEBUG: Length binary:', lengthBinary);
+    console.log('🔧 DEBUG: Length value:', parseInt(lengthBinary, 2));
+    
+    const result = lengthBinary + binaryData;
+    console.log('🔧 DEBUG: Prepared PII data:', {
+      jsonLength: jsonString.length,
+      binaryLength: binaryData.length,
+      totalBits: result.length
+    });
+    
+    return result;
+  }
+
+  async embedPIIIntoImage(canvas, piiFindings) {
+    console.log('🔧 DEBUG: embedPIIIntoImage called with', piiFindings.length, 'findings');
+    console.log('🔧 DEBUG: Canvas:', canvas);
+    console.log('🔧 DEBUG: Canvas type:', typeof canvas);
+    console.log('🔧 DEBUG: Canvas constructor:', canvas.constructor.name);
+    
+    try {
+      console.log('🔧 DEBUG: Getting canvas context...');
+      const ctx = canvas.getContext('2d');
+      console.log('🔧 DEBUG: Context obtained:', !!ctx);
+      
+      if (!ctx) {
+        throw new Error('Failed to get 2D context from canvas');
+      }
+      
+      console.log('🔧 DEBUG: Getting image data...');
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      console.log('🔧 DEBUG: Image data obtained:', !!imageData);
+      console.log('🔧 DEBUG: Image data size:', imageData.data.length);
+      
+      const pixels = imageData.data;
+      
+      const imageKey = this.generateImageKey(pixels);
+      console.log('🔧 DEBUG: Generated Image Key:', imageKey);
+      
+      const binaryData = this.preparePIIData(piiFindings);
+      console.log('🔧 DEBUG: Binary data length:', binaryData.length);
+      
+      const maxCapacity = Math.floor((pixels.length / 4) * STEGO_CONFIG.BITS_PER_CHANNEL * 3);
+      console.log('🔧 DEBUG: Image capacity:', maxCapacity, 'bits');
+      console.log('🔧 DEBUG: Data to embed:', binaryData.length, 'bits');
+      console.log('🔧 DEBUG: Capacity check:', binaryData.length <= maxCapacity ? 'PASS' : 'FAIL');
+      
+      if (binaryData.length > maxCapacity) {
+        throw new Error(`Image too small for PII data. Need ${binaryData.length} bits, have ${maxCapacity} bits capacity.`);
+      }
+      
+      let dataIndex = 0;
+      const bitsPerChannel = STEGO_CONFIG.BITS_PER_CHANNEL;
+      const mask = (1 << bitsPerChannel) - 1;
+      
+      console.log('🔧 DEBUG: Starting embedding with mask:', mask);
+      console.log('🔧 DEBUG: Bits per channel:', bitsPerChannel);
+      
+      for (let i = 0; i < pixels.length && dataIndex < binaryData.length; i += 4) {
+        for (let channel = 0; channel < 3 && dataIndex < binaryData.length; channel++) {
+          const pixelIndex = i + channel;
+          
+          if (dataIndex + bitsPerChannel <= binaryData.length) {
+            const bitsToEmbed = binaryData.substring(dataIndex, dataIndex + bitsPerChannel);
+            const bitsValue = parseInt(bitsToEmbed, 2);
+            
+            pixels[pixelIndex] = (pixels[pixelIndex] & ~mask) | bitsValue;
+            dataIndex += bitsPerChannel;
+          }
+        }
+      }
+      
+      console.log('🔧 DEBUG: Embedding loop completed, dataIndex:', dataIndex);
+      console.log('🔧 DEBUG: Putting image data back to canvas...');
+      ctx.putImageData(imageData, 0, 0);
+      console.log('🔧 DEBUG: Image data put back successfully');
+      
+      console.log('🔧 DEBUG: Embedding completed, bits embedded:', dataIndex);
+      
+      const result = {
+        success: true,
+        imageKey: imageKey,
+        bitsEmbedded: dataIndex,
+        piiCount: piiFindings.length,
+        message: `PII data hidden in image. Key: ${imageKey}`
+      };
+      
+      console.log('🔧 DEBUG: Returning result:', result);
+      return result;
+      
+    } catch (error) {
+      console.error('🔧 DEBUG: Embedding failed:', error);
+      console.error('🔧 DEBUG: Error message:', error.message);
+      console.error('🔧 DEBUG: Error stack:', error.stack);
+      throw error;
+    }
+  }
+
+  async extractPIIFromImage(canvas, imageKey) {
+    console.log('🔧 DEBUG: extractPIIFromImage called');
+    return null; // Not implemented yet
+  }
+}
+
+async function loadSteganographyModule() {
+  console.log('🔧 DEBUG: loadSteganographyModule called - using embedded version');
+  
+  // Use embedded version instead of loading external file
+  if (!LSBSteganography) {
+    LSBSteganography = EmbeddedLSBSteganography;
+    steganographyLoaded = true;
+    console.log('🔧 DEBUG: Using embedded steganography module');
+  }
+  
+  return LSBSteganography;
+}
+
 function generateMaskedText(originalText) {
   const text = String(originalText || "").trim();
   if (text.length <= 3) {
@@ -747,6 +933,7 @@ async function redactImageFile(file, findings, sourceDataUrl = "") {
 
   const useBlur = state.settings.redactionStyle === "blur";
 
+  // ─── Step 1: Apply visual redaction ─────────────────────────────────────────
   for (const finding of findings) {
     if (!finding.enabled) {
       continue;
@@ -771,13 +958,58 @@ async function redactImageFile(file, findings, sourceDataUrl = "") {
       ctx.fillStyle = "rgba(0, 0, 0, 0.22)";
       ctx.fillRect(left, top, width, height);
     } else {
-      // New text mask method
-      // Fill the region with a solid background
-      ctx.fillStyle = "#f8f9fa";
+      // New text mask method with adaptive background color
+      
+      // Sample background color from surrounding area
+      const sampleRadius = 20;
+      const samples = [];
+      
+      // Sample pixels around the PII area (outside the bounding box)
+      for (let sampleY = Math.max(0, top - sampleRadius); sampleY < Math.min(canvas.height, bottom + sampleRadius); sampleY += 5) {
+        for (let sampleX = Math.max(0, left - sampleRadius); sampleX < Math.min(canvas.width, right + sampleRadius); sampleX += 5) {
+          // Skip pixels inside the PII bounding box
+          if (sampleX >= left && sampleX <= right && sampleY >= top && sampleY <= bottom) {
+            continue;
+          }
+          
+          const sampleData = ctx.getImageData(sampleX, sampleY, 1, 1).data;
+          samples.push({
+            r: sampleData[0],
+            g: sampleData[1], 
+            b: sampleData[2]
+          });
+        }
+      }
+      
+      // Calculate average background color
+      let avgColor = { r: 248, g: 249, b: 250 }; // Default fallback color
+      if (samples.length > 0) {
+        const sum = samples.reduce((acc, sample) => ({
+          r: acc.r + sample.r,
+          g: acc.g + sample.g,
+          b: acc.b + sample.b
+        }), { r: 0, g: 0, b: 0 });
+        
+        avgColor = {
+          r: Math.round(sum.r / samples.length),
+          g: Math.round(sum.g / samples.length),
+          b: Math.round(sum.b / samples.length)
+        };
+      }
+      
+      console.log('🎨 DEBUG: Sampled background color:', avgColor, 'from', samples.length, 'samples');
+      
+      // Fill the region with the sampled background color
+      ctx.fillStyle = `rgb(${avgColor.r}, ${avgColor.g}, ${avgColor.b})`;
       ctx.fillRect(left, top, width, height);
       
-      // Add a subtle border
-      ctx.strokeStyle = "#e1e4e8";
+      // Add a subtle border that's slightly darker than the background
+      const borderColor = {
+        r: Math.max(0, avgColor.r - 20),
+        g: Math.max(0, avgColor.g - 20),
+        b: Math.max(0, avgColor.b - 20)
+      };
+      ctx.strokeStyle = `rgb(${borderColor.r}, ${borderColor.g}, ${borderColor.b})`;
       ctx.lineWidth = 1;
       ctx.strokeRect(left, top, width, height);
 
@@ -787,9 +1019,13 @@ async function redactImageFile(file, findings, sourceDataUrl = "") {
       // Calculate font size based on the bounding box
       const fontSize = Math.max(10, Math.min(height * 0.6, width / maskedText.length * 1.2));
       
+      // Choose text color that contrasts with background
+      const brightness = (avgColor.r * 299 + avgColor.g * 587 + avgColor.b * 114) / 1000;
+      const textColor = brightness > 128 ? 'rgb(60, 60, 60)' : 'rgb(200, 200, 200)';
+      
       // Draw the masked text
       ctx.save();
-      ctx.fillStyle = "#586069";
+      ctx.fillStyle = textColor;
       ctx.font = `${fontSize}px monospace`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -803,6 +1039,89 @@ async function redactImageFile(file, findings, sourceDataUrl = "") {
     }
   }
 
+  // ─── Step 2: Apply steganography to hide original PII ───────────────────────
+  let steganographyApplied = false;
+  try {
+    console.log('🔒 DEBUG: Starting steganography process...');
+    console.log('🔒 DEBUG: Total findings:', findings.length);
+    console.log('🔒 DEBUG: Findings details:', findings.map(f => ({id: f.id, text: f.text, enabled: f.enabled})));
+    
+    // Load steganography module
+    console.log('🔒 DEBUG: Loading steganography module...');
+    const SteganographyClass = await loadSteganographyModule();
+    console.log('🔒 DEBUG: Steganography module loaded:', !!SteganographyClass);
+    console.log('🔒 DEBUG: SteganographyClass type:', typeof SteganographyClass);
+    console.log('🔒 DEBUG: SteganographyClass name:', SteganographyClass.name);
+    
+    const steganography = new SteganographyClass();
+    console.log('🔒 DEBUG: Steganography instance created');
+    console.log('🔒 DEBUG: Instance type:', typeof steganography);
+    console.log('🔒 DEBUG: Instance methods:', Object.getOwnPropertyNames(Object.getPrototypeOf(steganography)));
+    
+    // Filter enabled findings for steganography
+    const enabledFindings = findings.filter(f => f.enabled);
+    console.log('🔒 DEBUG: Enabled findings count:', enabledFindings.length);
+    console.log('🔒 DEBUG: Enabled findings:', enabledFindings.map(f => ({text: f.text, label: f.label})));
+    
+    if (enabledFindings.length > 0) {
+      console.log(`🔒 DEBUG: Embedding ${enabledFindings.length} PII findings using steganography`);
+      
+      // Embed PII data into the image
+      console.log('🔒 DEBUG: Calling embedPIIIntoImage...');
+      console.log('🔒 DEBUG: Canvas dimensions:', canvas.width, 'x', canvas.height);
+      
+      let stegoResult;
+      try {
+        stegoResult = await steganography.embedPIIIntoImage(canvas, enabledFindings);
+        console.log('🔒 DEBUG: embedPIIIntoImage returned:', stegoResult);
+      } catch (embedError) {
+        console.error('❌ DEBUG: embedPIIIntoImage threw error:', embedError);
+        console.error('❌ DEBUG: Error message:', embedError.message);
+        console.error('❌ DEBUG: Error stack:', embedError.stack);
+        throw embedError;
+      }
+      
+      console.log('🔒 DEBUG: Steganography result:', stegoResult);
+      console.log('🔒 DEBUG: Result type:', typeof stegoResult);
+      console.log('🔒 DEBUG: Result keys:', stegoResult ? Object.keys(stegoResult) : 'null');
+      
+      if (stegoResult && stegoResult.success) {
+        console.log('✅ DEBUG: Steganography embedding successful:', {
+          imageKey: stegoResult.imageKey,
+          bitsEmbedded: stegoResult.bitsEmbedded,
+          piiCount: stegoResult.piiCount
+        });
+        
+        steganographyApplied = true;
+        console.log('🔒 DEBUG: steganographyApplied set to TRUE');
+        
+        // Store steganography info in the canvas for future reference
+        canvas.steganographyInfo = {
+          imageKey: stegoResult.imageKey,
+          embedded: true,
+          timestamp: Date.now(),
+          message: stegoResult.message
+        };
+      } else {
+        console.warn('⚠️ DEBUG: Steganography embedding failed, result:', stegoResult);
+        console.warn('⚠️ DEBUG: Result success flag:', stegoResult ? stegoResult.success : 'undefined');
+        console.warn('⚠️ DEBUG: Continuing without steganography');
+      }
+    } else {
+      console.log('🔒 DEBUG: No enabled PII findings to embed (all findings disabled)');
+    }
+    
+  } catch (stegoError) {
+    console.error('❌ DEBUG: Steganography process failed with error:', stegoError);
+    console.error('❌ DEBUG: Error message:', stegoError.message);
+    console.error('❌ DEBUG: Error stack:', stegoError.stack);
+    console.error('❌ DEBUG: Error type:', stegoError.constructor.name);
+    console.log('🔒 DEBUG: Continuing with regular redaction without steganography');
+  }
+
+  console.log('🔒 DEBUG: Final steganographyApplied value:', steganographyApplied);
+
+  // ─── Step 3: Add watermark ──────────────────────────────────────────────────
   if (state.settings.watermarkText) {
     ctx.save();
     ctx.globalAlpha = 0.16;
@@ -815,12 +1134,74 @@ async function redactImageFile(file, findings, sourceDataUrl = "") {
     ctx.restore();
   }
 
-  const blob = await new Promise((resolve) => canvas.toBlob(resolve, file.type || "image/png", 0.95));
+  const blob = await new Promise((resolve) => {
+    // Always use PNG for steganographic images to preserve LSB data
+    if (steganographyApplied) {
+      console.log('🔧 DEBUG: Using PNG format to preserve steganographic data');
+      canvas.toBlob(resolve, "image/png", 1.0);
+    } else {
+      // Use original format for non-steganographic images
+      canvas.toBlob(resolve, file.type || "image/png", 0.95);
+    }
+  });
   if (!blob) {
     throw new Error("Failed to generate sanitized image");
   }
 
-  return new File([blob], `clean_${file.name}`, { type: file.type || "image/png" });
+  // Use PNG for steganographic images, original format otherwise
+  const fileType = steganographyApplied ? "image/png" : (file.type || "image/png");
+  const sanitizedFile = new File([blob], `clean_${file.name}`, { type: fileType });
+  
+  // Attach steganography info to the file object for future reference
+  if (canvas.steganographyInfo) {
+    sanitizedFile.steganographyInfo = canvas.steganographyInfo;
+  }
+
+  // ─── Step 4: Notify page about processing completion ────────────────────────
+  try {
+    console.log('📤 DEBUG: Preparing to send completion message...');
+    console.log('📤 DEBUG: steganographyApplied value:', steganographyApplied);
+    console.log('📤 DEBUG: findings.filter(f => f.enabled).length:', findings.filter(f => f.enabled).length);
+    
+    // Convert sanitized file to data URL for transmission
+    const reader = new FileReader();
+    const dataUrl = await new Promise((resolve, reject) => {
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(new Error("Failed to read sanitized file"));
+      reader.readAsDataURL(sanitizedFile);
+    });
+
+    console.log('📤 DEBUG: File converted to data URL, length:', dataUrl.length);
+
+    // Send message to page
+    const messageData = {
+      type: 'EXTENSION_FILE_PROCESSED',
+      hasSteganography: steganographyApplied,
+      processedFile: {
+        name: sanitizedFile.name,
+        type: sanitizedFile.type,
+        size: sanitizedFile.size,
+        dataUrl: dataUrl
+      },
+      originalFile: {
+        name: file.name,
+        type: file.type,
+        size: file.size
+      },
+      findingsCount: findings.filter(f => f.enabled).length
+    };
+
+    console.log('📤 DEBUG: Sending message:', messageData);
+    
+    window.postMessage(messageData, '*');
+
+    console.log('📤 DEBUG: Sent file processing completion message to page');
+    
+  } catch (messageError) {
+    console.error('❌ DEBUG: Failed to send processing completion message:', messageError);
+  }
+
+  return sanitizedFile;
 }
 
 function createShadowModal(findings, options = {}) {

@@ -30,7 +30,7 @@
   ],
   "web_accessible_resources": [
     {
-      "resources": ["styles.css", "vendor/pdf.min.js", "vendor/pdf.worker.min.js"],
+      "resources": ["styles.css", "vendor/pdf.min.js", "vendor/pdf.worker.min.js", "steganography.js"],
       "matches": ["<all_urls>"]
     }
   ]

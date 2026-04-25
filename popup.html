@@ -3,52 +3,27 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>PII Protection</title>
+    <title>Privacy Guard Settings</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body class="popup-body">
     <main class="popup-card">
-      <h1>Hybrid PII Shield</h1>
+      <h1>Privacy Guard</h1>
+      <p class="subtitle">Configure PII detection and privacy analysis</p>
 
-      <label class="field row">
-        <input id="realtimeToggle" type="checkbox" />
-        <span>Real-time text highlighter</span>
-      </label>
-
-      <label class="field row">
-        <input id="protectionEnabled" type="checkbox" />
-        <span>Enable interception hooks</span>
-      </label>
-
-      <label class="field row">
-        <input id="aiSummaryEnabled" type="checkbox" />
-        <span>AI privacy analysis (required)</span>
+      <label class="field">
+        <span>Custom Regex Patterns</span>
+        <textarea id="customRegex" rows="4" placeholder="Enter custom regex patterns (one per line)&#10;Example: EMP\\d{6}&#10;Example: [A-Z]{2}\\d{8}"></textarea>
+        <small class="field-hint">Add custom patterns to detect specific PII formats in your documents</small>
       </label>
 
       <label class="field">
-        <span>Gemini API Key (required for privacy analysis)</span>
-        <input id="geminiApiKey" type="password" placeholder="Enter your Gemini API key" />
-        <small style="color: #8b949e; font-size: 11px; margin-top: 4px; display: block;">
-          Get your free API key from <a href="https://makersuite.google.com/app/apikey" target="_blank" style="color: #58a6ff;">Google AI Studio</a>
+        <span>Google Gemini API Key</span>
+        <input id="geminiApiKey" type="password" placeholder="Enter your Gemini API key for privacy analysis" />
+        <small class="field-hint">
+          Required for AI-powered privacy policy analysis. Get your free key from 
+          <a href="https://makersuite.google.com/app/apikey" target="_blank">Google AI Studio</a>
         </small>
-      </label>
-
-      <label class="field">
-        <span>Redaction Style</span>
-        <select id="redactionStyle">
-          <option value="mask">Text mask (xxxxx123)</option>
-          <option value="blur">Blur effect</option>
-        </select>
-      </label>
-
-      <label class="field">
-        <span>Watermark Purpose</span>
-        <input id="watermarkText" type="text" placeholder="For KYC only" />
-      </label>
-
-      <label class="field">
-        <span>Custom Regex (one per line)</span>
-        <textarea id="customRegex" rows="5" placeholder="EMP\\d{6}"></textarea>
       </label>
 
       <button id="saveBtn" class="btn-primary">Save Settings</button>

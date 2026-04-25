@@ -62,19 +62,74 @@
         font-size: 12px;
         line-height: 1.5;
       }
+      .download-section {
+        margin-top: 16px;
+        padding: 12px;
+        border: 1px solid #30363d;
+        border-radius: 10px;
+        background: #0f1622;
+        display: none;
+      }
+      .download-section h3 {
+        margin: 0 0 8px;
+        font-size: 14px;
+        color: #58a6ff;
+      }
+      .download-btn {
+        background: linear-gradient(135deg, #1f6feb, #58a6ff);
+        border: 1px solid rgba(88,166,255,0.3);
+        border-radius: 6px;
+        color: #f0f6fc;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 8px 16px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+        margin: 4px;
+        transition: all 0.15s ease;
+      }
+      .download-btn:hover {
+        background: linear-gradient(135deg, #2563eb, #60a5fa);
+        border-color: rgba(88,166,255,0.5);
+        transform: translateY(-1px);
+        box-shadow: 0 2px 8px rgba(88,166,255,0.3);
+      }
+      .steganography-info {
+        margin-top: 8px;
+        padding: 8px;
+        background: rgba(88,166,255,0.1);
+        border: 1px solid rgba(88,166,255,0.3);
+        border-radius: 6px;
+        font-size: 12px;
+        color: #58a6ff;
+      }
     </style>
   </head>
   <body>
     <div class="card">
       <h2>File Upload Hook Test</h2>
-      <p>Select any file to test extension interception.</p>
+      <p>Select any file to test extension interception and steganography.</p>
       <input id="fileInput" type="file" />
       <div id="status">No file selected.</div>
+      
       <div class="preview">
         <h3>Uploaded File Preview</h3>
         <img id="imagePreview" alt="Uploaded file preview" />
         <iframe id="pdfPreview" title="PDF preview"></iframe>
         <pre id="textPreview">No preview available.</pre>
+      </div>
+
+      <div class="download-section" id="downloadSection">
+        <h3>📥 Download Processed File</h3>
+        <p>The extension has processed your file. Download the masked version:</p>
+        <a id="downloadBtn" class="download-btn" download>
+          🔒 Download Masked File
+        </a>
+        <div id="steganographyInfo" class="steganography-info" style="display: none;">
+          🔐 <strong>Steganography Applied:</strong> Original PII data is hidden in this image using LSB steganography. 
+          Use the PII extraction tool to recover the original data.
+        </div>
       </div>
     </div>
 
@@ -84,7 +139,11 @@
       const imagePreview = document.getElementById("imagePreview");
       const pdfPreview = document.getElementById("pdfPreview");
       const textPreview = document.getElementById("textPreview");
+      const downloadSection = document.getElementById("downloadSection");
+      const downloadBtn = document.getElementById("downloadBtn");
+      const steganographyInfo = document.getElementById("steganographyInfo");
       let activeObjectUrl = "";
+      let processedFile = null;
 
       function hideAllPreviews() {
         imagePreview.style.display = "none";
@@ -129,27 +188,116 @@
         reader.readAsText(file);
       }
 
+      function setupDownload(file, hasSteganography = false) {
+        processedFile = file;
+        
+        // Create download URL
+        const downloadUrl = URL.createObjectURL(file);
+        downloadBtn.href = downloadUrl;
+        downloadBtn.download = `masked_${file.name}`;
+        
+        // Show download section
+        downloadSection.style.display = "block";
+        
+        // Show steganography info if applicable
+        if (hasSteganography && file.type.startsWith("image/")) {
+          steganographyInfo.style.display = "block";
+        } else {
+          steganographyInfo.style.display = "none";
+        }
+        
+        console.log('📥 Download ready for:', file.name);
+      }
+
+      // Listen for extension processing completion
+      window.addEventListener('message', function(event) {
+        console.log('📨 Received message:', event.data);
+        
+        if (event.data && event.data.type === 'EXTENSION_FILE_PROCESSED') {
+          console.log('🔒 Extension processed file:', event.data);
+          
+          // The extension has processed the file and provided the masked version
+          if (event.data.processedFile) {
+            // Convert base64 data URL to blob and create file
+            fetch(event.data.processedFile.dataUrl)
+              .then(res => res.blob())
+              .then(blob => {
+                const maskedFile = new File([blob], event.data.processedFile.name, { 
+                  type: event.data.processedFile.type 
+                });
+                setupDownload(maskedFile, event.data.hasSteganography || false);
+                status.textContent += ' (Processed by extension)';
+              })
+              .catch(error => {
+                console.error('Error processing masked file:', error);
+                // Fallback to original file
+                if (processedFile) {
+                  setupDownload(processedFile, event.data.hasSteganography || false);
+                  status.textContent += ' (Extension processed, using original)';
+                }
+              });
+          } else if (processedFile) {
+            // Fallback: use original file if no processed file provided
+            setupDownload(processedFile, event.data.hasSteganography || false);
+            status.textContent += ' (Extension processed, no file returned)';
+          }
+        }
+      });
+
       input.addEventListener("change", () => {
         const file = input.files && input.files[0];
         if (!file) {
           status.textContent = "No file selected.";
           clearObjectUrl();
           hideAllPreviews();
+          downloadSection.style.display = "none";
           return;
         }
 
         status.textContent = `Selected: ${file.name} (${file.size} bytes)`;
+        processedFile = file;
+
+        // Add debugging for extension detection
+        console.log('🔍 File selected:', file.name, file.type);
+        console.log('🔍 Extension available:', typeof chrome !== 'undefined' && chrome.runtime);
 
         if (file.type.startsWith("image/")) {
           showImagePreview(file);
+          
+          // For images, wait for extension processing
+          console.log('📤 Image uploaded - waiting for extension processing...');
+          
+          // Add a timeout to show download button if extension doesn't respond
+          setTimeout(() => {
+            if (downloadSection.style.display === "none") {
+              console.log('⚠️ Extension did not process file within 5 seconds, showing download anyway');
+              setupDownload(file, false);
+              status.textContent += ' (Extension processing timeout - showing original file)';
+            }
+          }, 5000);
+          
         } else if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
           showPdfPreview(file);
+          
+          // Simulate extension processing for PDFs
+          setTimeout(() => {
+            console.log('📄 Simulating extension PDF processing...');
+            setupDownload(file, false);
+          }, 1500);
+          
         } else {
           showTextPreview(file);
+          setupDownload(file, false);
         }
       });
 
-      window.addEventListener("beforeunload", clearObjectUrl);
+      // Clean up on page unload
+      window.addEventListener("beforeunload", () => {
+        clearObjectUrl();
+        if (downloadBtn.href && downloadBtn.href.startsWith('blob:')) {
+          URL.revokeObjectURL(downloadBtn.href);
+        }
+      });
     </script>
   </body>
 </html>

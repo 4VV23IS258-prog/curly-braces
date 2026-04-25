@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Complete Steganography Workflow Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 24px;
+            background: #0d1117;
+            color: #c9d1d9;
+            margin: 0;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .workflow-step {
+            border: 1px solid #30363d;
+            border-radius: 10px;
+            padding: 20px;
+            background: #161b22;
+            margin-bottom: 20px;
+        }
+        .workflow-step h2 {
+            margin: 0 0 16px;
+            color: #58a6ff;
+            font-size: 18px;
+        }
+        .workflow-step.completed {
+            border-color: #2ea043;
+            background: rgba(46, 160, 67, 0.05);
+        }
+        .workflow-step.active {
+            border-color: #58a6ff;
+            background: rgba(88, 166, 255, 0.05);
+        }
+        .step-number {
+            display: inline-block;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #30363d;
+            color: #c9d1d9;
+            text-align: center;
+            line-height: 24px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-right: 8px;
+        }
+        .completed .step-number {
+            background: #2ea043;
+            color: white;
+        }
+        .active .step-number {
+            background: #58a6ff;
+            color: white;
+        }
+        .btn {
+            background: linear-gradient(135deg, #1f6feb, #58a6ff);
+            border: 1px solid rgba(88,166,255,0.3);
+            border-radius: 6px;
+            color: #f0f6fc;
+            font-size: 14px;
+            font-weight: 600;
+            padding: 10px 20px;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-block;
+            margin: 8px 8px 8px 0;
+            transition: all 0.15s ease;
+        }
+        .btn:hover {
+            background: linear-gradient(135deg, #2563eb, #60a5fa);
+            border-color: rgba(88,166,255,0.5);
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(88,166,255,0.3);
+        }
+        .btn-secondary {
+            background: #21262d;
+            border-color: #30363d;
+            color: #c9d1d9;
+        }
+        .btn-secondary:hover {
+            background: #30363d;
+            border-color: #484f58;
+        }
+        .info-box {
+            background: rgba(88,166,255,0.1);
+            border: 1px solid rgba(88,166,255,0.3);
+            border-radius: 8px;
+            padding: 16px;
+            margin: 16px 0;
+        }
+        .success-box {
+            background: rgba(46,160,67,0.1);
+            border: 1px solid rgba(46,160,67,0.3);
+            border-radius: 8px;
+            padding: 16px;
+            margin: 16px 0;
+            color: #2ea043;
+        }
+        .warning-box {
+            background: rgba(255,191,0,0.1);
+            border: 1px solid rgba(255,191,0,0.3);
+            border-radius: 8px;
+            padding: 16px;
+            margin: 16px 0;
+            color: #ffbf00;
+        }
+        .code {
+            background: #21262d;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 12px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            margin: 8px 0;
+        }
+        .file-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 16px;
+            margin: 16px 0;
+        }
+        .file-card {
+            background: #0f1622;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+        }
+        .file-card h4 {
+            margin: 0 0 12px;
+            color: #58a6ff;
+        }
+        .file-card p {
+            margin: 8px 0;
+            font-size: 12px;
+            color: #8b949e;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔒 Complete Steganography Workflow Test</h1>
+        <p>This page demonstrates the complete workflow from PII detection to extraction using the Privacy Guard extension.</p>
+
+        <div class="workflow-step active" id="step1">
+            <h2><span class="step-number">1</span>Extension Setup & File Upload</h2>
+            <p>First, ensure the Privacy Guard Chrome extension is installed and active.</p>
+            
+            <div class="info-box">
+                <strong>📋 Prerequisites:</strong>
+                <ul>
+                    <li>Privacy Guard Chrome extension installed</li>
+                    <li>Extension permissions granted</li>
+                    <li>Test image with PII data ready</li>
+                </ul>
+            </div>
+
+            <div class="file-grid">
+                <div class="file-card">
+                    <h4>📤 File Upload Test</h4>
+                    <p>Test the extension's file interception and processing</p>
+                    <a href="simple_file_upload.html" class="btn" target="_blank">Open Upload Test</a>
+                </div>
+                
+                <div class="file-card">
+                    <h4>🧪 Steganography Test</h4>
+                    <p>Test steganography embedding without extension</p>
+                    <a href="test_simplified_steganography.html" class="btn btn-secondary" target="_blank">Open Stego Test</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="workflow-step" id="step2">
+            <h2><span class="step-number">2</span>PII Detection & Masking</h2>
+            <p>Upload an image containing PII data. The extension will:</p>
+            
+            <div class="info-box">
+                <strong>🔍 What happens:</strong>
+                <ul>
+                    <li>OCR scans the image for sensitive data</li>
+                    <li>PII patterns are detected (email, phone, PAN, etc.)</li>
+                    <li>User confirms which items to mask</li>
+                    <li>Visual masking is applied (blur or text replacement)</li>
+                    <li>Original PII data is hidden using LSB steganography</li>
+                </ul>
+            </div>
+
+            <div class="code">
+                Expected PII patterns:
+                - Email: john.doe@company.com
+                - Phone: +1-555-987-6543  
+                - PAN: ABCDE1234F
+                - Aadhaar: 1234 5678 9012
+            </div>
+        </div>
+
+        <div class="workflow-step" id="step3">
+            <h2><span class="step-number">3</span>Download Masked File</h2>
+            <p>After processing, download the masked file with embedded steganographic data.</p>
+            
+            <div class="success-box">
+                <strong>✅ File Processing Complete:</strong>
+                <ul>
+                    <li>PII areas visually masked (xxxxx + last 3 chars)</li>
+                    <li>Original data hidden in image pixels using 2-bit LSB</li>
+                    <li>Image key generated for data recovery</li>
+                    <li>File ready for safe sharing/upload</li>
+                </ul>
+            </div>
+
+            <div class="warning-box">
+                <strong>⚠️ Important:</strong> Save the image key if you need to extract the original PII data later.
+            </div>
+        </div>
+
+        <div class="workflow-step" id="step4">
+            <h2><span class="step-number">4</span>PII Data Extraction</h2>
+            <p>Use the extraction tool to recover original PII data from the steganographic image.</p>
+            
+            <div class="info-box">
+                <strong>🔓 Extraction Process:</strong>
+                <ul>
+                    <li>Upload the masked image to the extraction tool</li>
+                    <li>Tool detects embedded steganographic data</li>
+                    <li>LSB extraction algorithm recovers hidden bits</li>
+                    <li>Original PII data is reconstructed and displayed</li>
+                </ul>
+            </div>
+
+            <div class="file-card">
+                <h4>🔍 PII Extraction Tool</h4>
+                <p>Extract hidden PII data from steganographic images</p>
+                <a href="pii_extraction_tool.html" class="btn" target="_blank">Open Extraction Tool</a>
+            </div>
+        </div>
+
+        <div class="workflow-step" id="step5">
+            <h2><span class="step-number">5</span>Workflow Verification</h2>
+            <p>Verify the complete workflow by comparing original and extracted data.</p>
+            
+            <div class="success-box">
+                <strong>🎯 Success Criteria:</strong>
+                <ul>
+                    <li>Original PII data successfully detected</li>
+                    <li>Visual masking applied correctly</li>
+                    <li>Steganographic embedding completed</li>
+                    <li>Masked file downloaded successfully</li>
+                    <li>Original data extracted accurately</li>
+                    <li>All PII records match original findings</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="info-box">
+            <h3>🔧 Technical Implementation</h3>
+            <p><strong>Steganography Method:</strong> LSB (Least Significant Bit) with 2-bit embedding in RGB channels</p>
+            <p><strong>Data Format:</strong> JSON structure with magic header, version, timestamp, and PII array</p>
+            <p><strong>Security:</strong> Image-based key generation for data integrity verification</p>
+            <p><strong>Capacity:</strong> Approximately 1 bit per pixel (RGB channels × 2 bits each)</p>
+        </div>
+
+        <div class="workflow-step">
+            <h2>📚 Additional Resources</h2>
+            <div class="file-grid">
+                <div class="file-card">
+                    <h4>📖 Documentation</h4>
+                    <p>View implementation details and technical specs</p>
+                    <a href="STEGANOGRAPHY_FEATURE_SUMMARY.md" class="btn btn-secondary" target="_blank">View Docs</a>
+                </div>
+                
+                <div class="file-card">
+                    <h4>🐛 Troubleshooting</h4>
+                    <p>Common issues and debugging steps</p>
+                    <a href="TROUBLESHOOTING.md" class="btn btn-secondary" target="_blank">View Guide</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Simple workflow progress tracking
+        function updateWorkflowProgress() {
+            const steps = document.querySelectorAll('.workflow-step');
+            const urlParams = new URLSearchParams(window.location.search);
+            const currentStep = parseInt(urlParams.get('step')) || 1;
+            
+            steps.forEach((step, index) => {
+                const stepNumber = index + 1;
+                step.classList.remove('active', 'completed');
+                
+                if (stepNumber < currentStep) {
+                    step.classList.add('completed');
+                } else if (stepNumber === currentStep) {
+                    step.classList.add('active');
+                }
+            });
+        }
+
+        // Initialize
+        updateWorkflowProgress();
+        
+        // Listen for workflow progress updates
+        window.addEventListener('message', function(event) {
+            if (event.data && event.data.type === 'WORKFLOW_PROGRESS') {
+                console.log('Workflow progress update:', event.data);
+                // Update UI based on progress
+            }
+        });
+
+        console.log('🔒 Complete workflow test page loaded');
+        console.log('📋 Available test files:');
+        console.log('  - simple_file_upload.html (file upload with download)');
+        console.log('  - pii_extraction_tool.html (PII data extraction)');
+        console.log('  - test_simplified_steganography.html (standalone test)');
+    </script>
+</body>
+</html>

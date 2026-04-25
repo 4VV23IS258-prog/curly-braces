@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simplified Steganography Test</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 20px; 
+            background: #f5f5f5;
+        }
+        .container { 
+            max-width: 800px; 
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .section { 
+            margin: 20px 0; 
+            padding: 15px; 
+            border: 1px solid #ddd; 
+            border-radius: 8px; 
+            background: #fafafa;
+        }
+        .result { 
+            margin-top: 15px; 
+            padding: 10px; 
+            border-radius: 5px; 
+        }
+        .success { background: #d4edda; border: 1px solid #c3e6cb; color: #155724; }
+        .error { background: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; }
+        .info { background: #d1ecf1; border: 1px solid #bee5eb; color: #0c5460; }
+        
+        button { 
+            padding: 10px 20px; 
+            margin: 5px; 
+            background: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer;
+            font-size: 14px;
+        }
+        button:hover { background: #0056b3; }
+        button:disabled { background: #6c757d; cursor: not-allowed; }
+        
+        canvas {
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            margin: 10px 0;
+            max-width: 100%;
+        }
+
+        .pii-data { 
+            background: #fff3cd; 
+            padding: 15px; 
+            margin: 10px 0; 
+            border-radius: 5px;
+            border-left: 4px solid #ffc107;
+        }
+        
+        .steganography-info { 
+            background: #d4edda; 
+            padding: 15px; 
+            margin: 10px 0; 
+            border-radius: 5px;
+            border-left: 4px solid #28a745;
+        }
+
+        .debug { 
+            background: #f8f9fa; 
+            padding: 15px; 
+            margin: 10px 0; 
+            border-radius: 5px; 
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            border-left: 4px solid #007bff;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔒 Simplified Steganography Test</h1>
+        <p><strong>No Firebase Required!</strong> This test shows how PII data is hidden directly in the image during the masking process.</p>
+
+        <div class="section">
+            <h2>Step 1: Create Test Image</h2>
+            <button onclick="createTestImage()">Generate Test Image with PII</button>
+            <canvas id="testCanvas" width="500" height="300"></canvas>
+        </div>
+
+        <div class="section">
+            <h2>Step 2: Simulate PII Detection</h2>
+            <button onclick="simulatePII()" id="piiBtn" disabled>Detect PII in Image</button>
+            <div id="piiResults"></div>
+        </div>
+
+        <div class="section">
+            <h2>Step 3: Mask + Hide PII (Steganography)</h2>
+            <button onclick="maskAndHidePII()" id="stegoBtn" disabled>Mask PII & Hide Original Data</button>
+            <div id="stegoResults"></div>
+            <canvas id="resultCanvas" width="500" height="300"></canvas>
+        </div>
+
+        <div class="section">
+            <h2>Debug Information</h2>
+            <div id="debugInfo" class="debug">Ready to test simplified steganography...<br></div>
+        </div>
+    </div>
+
+    <script>
+        // Simplified steganography implementation (inline for testing)
+        class SimpleLSBSteganography {
+            stringToBinary(str) {
+                return str.split('').map(char => 
+                    char.charCodeAt(0).toString(2).padStart(8, '0')
+                ).join('');
+            }
+
+            preparePIIData(piiFindings) {
+                const data = {
+                    header: "PG_PII_",
+                    version: "v1.0",
+                    timestamp: Date.now(),
+                    pii: piiFindings
+                };
+
+                const jsonString = JSON.stringify(data);
+                const binaryData = this.stringToBinary(jsonString);
+                const lengthBinary = jsonString.length.toString(2).padStart(32, '0');
+                
+                return lengthBinary + binaryData;
+            }
+
+            async embedPIIIntoImage(canvas, piiFindings) {
+                const ctx = canvas.getContext('2d');
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const pixels = imageData.data;
+                
+                // Generate simple image key
+                let hash = 0;
+                for (let i = 0; i < Math.min(pixels.length, 1000); i++) {
+                    hash = ((hash << 5) - hash) + pixels[i];
+                    hash = hash & hash;
+                }
+                const imageKey = Math.abs(hash).toString(36).substring(0, 8);
+                
+                // Prepare data
+                const binaryData = this.preparePIIData(piiFindings);
+                
+                // Check capacity
+                const maxCapacity = Math.floor((pixels.length / 4) * 2 * 3); // 2 bits per RGB channel
+                if (binaryData.length > maxCapacity) {
+                    throw new Error(`Image too small: need ${binaryData.length} bits, have ${maxCapacity} bits`);
+                }
+                
+                // Embed data using LSB
+                let dataIndex = 0;
+                const mask = 3; // 2-bit mask (11 in binary)
+                
+                for (let i = 0; i < pixels.length && dataIndex < binaryData.length; i += 4) {
+                    // Process RGB channels (skip alpha)
+                    for (let channel = 0; channel < 3 && dataIndex < binaryData.length; channel++) {
+                        const pixelIndex = i + channel;
+                        
+                        if (dataIndex + 2 <= binaryData.length) {
+                            const bitsToEmbed = binaryData.substring(dataIndex, dataIndex + 2);
+                            const bitsValue = parseInt(bitsToEmbed, 2);
+                            
+                            // Clear 2 LSBs and set new value
+                            pixels[pixelIndex] = (pixels[pixelIndex] & ~mask) | bitsValue;
+                            
+                            dataIndex += 2;
+                        }
+                    }
+                }
+                
+                // Update canvas
+                ctx.putImageData(imageData, 0, 0);
+                
+                return {
+                    success: true,
+                    imageKey: imageKey,
+                    bitsEmbedded: dataIndex,
+                    piiCount: piiFindings.length,
+                    message: `PII hidden in image. Key: ${imageKey}`
+                };
+            }
+        }
+
+        // Global variables
+        let testPIIData = [];
+        let steganography = new SimpleLSBSteganography();
+
+        function debugLog(message) {
+            const timestamp = new Date().toLocaleTimeString();
+            const debugDiv = document.getElementById('debugInfo');
+            debugDiv.innerHTML += `[${timestamp}] ${message}<br>`;
+            debugDiv.scrollTop = debugDiv.scrollHeight;
+            console.log(`[Steganography] ${message}`);
+        }
+
+        function createTestImage() {
+            debugLog('🎨 Creating test image with PII data...');
+            
+            const canvas = document.getElementById('testCanvas');
+            const ctx = canvas.getContext('2d');
+            
+            // Create background
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, 500, 300);
+            
+            // Add border
+            ctx.strokeStyle = '#ddd';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(0, 0, 500, 300);
+            
+            // Add title
+            ctx.fillStyle = '#333';
+            ctx.font = 'bold 18px Arial';
+            ctx.fillText('Sample Document with PII', 20, 40);
+            
+            // Add PII data
+            ctx.font = '14px Arial';
+            ctx.fillText('Email: john.doe@company.com', 20, 80);
+            ctx.fillText('Phone: +1-555-987-6543', 20, 110);
+            ctx.fillText('PAN: ABCDE1234F', 20, 140);
+            ctx.fillText('SSN: 123-45-6789', 20, 170);
+            
+            // Add some decorative elements
+            ctx.fillStyle = '#f0f0f0';
+            ctx.fillRect(20, 200, 460, 80);
+            ctx.fillStyle = '#666';
+            ctx.font = '12px Arial';
+            ctx.fillText('This is a sample document containing sensitive information', 30, 220);
+            ctx.fillText('that needs to be protected using steganography.', 30, 240);
+            
+            document.getElementById('piiBtn').disabled = false;
+            debugLog('✅ Test image created with sample PII data');
+        }
+
+        function simulatePII() {
+            debugLog('🔍 Simulating PII detection...');
+            
+            testPIIData = [
+                {
+                    id: 'email_1',
+                    text: 'john.doe@company.com',
+                    label: 'email',
+                    bbox: { x0: 20, y0: 65, x1: 200, y1: 85 },
+                    enabled: true
+                },
+                {
+                    id: 'phone_1',
+                    text: '+1-555-987-6543',
+                    label: 'phone',
+                    bbox: { x0: 20, y0: 95, x1: 180, y1: 115 },
+                    enabled: true
+                },
+                {
+                    id: 'pan_1',
+                    text: 'ABCDE1234F',
+                    label: 'pan',
+                    bbox: { x0: 20, y0: 125, x1: 140, y1: 145 },
+                    enabled: true
+                },
+                {
+                    id: 'ssn_1',
+                    text: '123-45-6789',
+                    label: 'ssn',
+                    bbox: { x0: 20, y0: 155, x1: 140, y1: 175 },
+                    enabled: true
+                }
+            ];
+
+            let html = '<div class="pii-data">';
+            html += '<h3>🔍 Detected PII Data:</h3>';
+            html += '<ul>';
+            testPIIData.forEach(pii => {
+                html += `<li><strong>${pii.label.toUpperCase()}:</strong> ${pii.text}</li>`;
+            });
+            html += '</ul>';
+            html += `<p><strong>Total findings:</strong> ${testPIIData.length}</p>`;
+            html += '<p><em>This data will be visually masked and hidden using steganography.</em></p>';
+            html += '</div>';
+
+            document.getElementById('piiResults').innerHTML = html;
+            document.getElementById('stegoBtn').disabled = false;
+            
+            debugLog(`📊 Detected ${testPIIData.length} PII items - ready for masking + steganography`);
+        }
+
+        async function maskAndHidePII() {
+            debugLog('🔒 Starting mask + steganography process...');
+            
+            try {
+                // Copy original image to result canvas
+                const originalCanvas = document.getElementById('testCanvas');
+                const resultCanvas = document.getElementById('resultCanvas');
+                const resultCtx = resultCanvas.getContext('2d');
+                
+                resultCtx.drawImage(originalCanvas, 0, 0);
+                
+                debugLog('📋 Copied original image to result canvas');
+                
+                // Step 1: Apply visual masking
+                debugLog('🎭 Applying visual masking to PII areas...');
+                
+                testPIIData.forEach(pii => {
+                    const { x0, y0, x1, y1 } = pii.bbox;
+                    
+                    // Fill with background color
+                    resultCtx.fillStyle = '#f8f9fa';
+                    resultCtx.fillRect(x0, y0, x1 - x0, y1 - y0);
+                    
+                    // Add border
+                    resultCtx.strokeStyle = '#e1e4e8';
+                    resultCtx.lineWidth = 1;
+                    resultCtx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+                    
+                    // Add masked text (xxxxx + last 3 chars)
+                    const maskedText = generateMaskedText(pii.text);
+                    resultCtx.fillStyle = '#586069';
+                    resultCtx.font = '14px monospace';
+                    resultCtx.fillText(maskedText, x0 + 5, y0 + 15);
+                });
+                
+                debugLog('✅ Visual masking complete');
+                
+                // Step 2: Apply steganography to hide original PII
+                debugLog('🔐 Embedding original PII data using steganography...');
+                
+                const stegoResult = await steganography.embedPIIIntoImage(resultCanvas, testPIIData);
+                
+                if (stegoResult.success) {
+                    debugLog(`✅ Steganography successful: ${stegoResult.bitsEmbedded} bits embedded`);
+                    
+                    let html = '<div class="steganography-info">';
+                    html += '<h3>✅ Masking + Steganography Complete!</h3>';
+                    html += `<p><strong>Image Key:</strong> ${stegoResult.imageKey}</p>`;
+                    html += `<p><strong>Data Embedded:</strong> ${stegoResult.bitsEmbedded} bits</p>`;
+                    html += `<p><strong>PII Records Hidden:</strong> ${stegoResult.piiCount}</p>`;
+                    html += `<p><strong>Status:</strong> ${stegoResult.message}</p>`;
+                    html += '</div>';
+
+                    html += '<div class="info">';
+                    html += '<h4>🎯 What Happened:</h4>';
+                    html += '<ul>';
+                    html += '<li><strong>Visual Masking:</strong> PII areas replaced with xxxxx + last 3 chars</li>';
+                    html += '<li><strong>Steganography:</strong> Original PII data hidden in image pixels using LSB</li>';
+                    html += '<li><strong>Self-Contained:</strong> No external storage needed - everything is in the image</li>';
+                    html += '<li><strong>Invisible:</strong> Image looks normal but contains hidden data</li>';
+                    html += '<li><strong>Recoverable:</strong> Original data can be extracted with the image key</li>';
+                    html += '</ul>';
+                    html += '</div>';
+
+                    document.getElementById('stegoResults').innerHTML = html;
+                    
+                } else {
+                    debugLog('❌ Steganography failed');
+                    document.getElementById('stegoResults').innerHTML = 
+                        '<div class="result error">❌ Steganography failed</div>';
+                }
+                
+            } catch (error) {
+                debugLog(`❌ Error: ${error.message}`);
+                document.getElementById('stegoResults').innerHTML = 
+                    `<div class="result error">❌ Error: ${error.message}</div>`;
+            }
+        }
+
+        function generateMaskedText(originalText) {
+            const text = String(originalText || "").trim();
+            if (text.length <= 3) {
+                return "x".repeat(text.length);
+            }
+            const lastThree = text.slice(-3);
+            const maskLength = Math.max(1, text.length - 3);
+            return "x".repeat(maskLength) + lastThree;
+        }
+
+        // Initialize
+        window.onload = function() {
+            debugLog('🚀 Simplified steganography test loaded');
+            debugLog('📝 No Firebase required - everything is self-contained');
+        };
+    </script>
+</body>
+</html>

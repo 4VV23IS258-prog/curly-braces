@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Steganography Debug Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 24px;
+            background: #0d1117;
+            color: #c9d1d9;
+            margin: 0;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+        .section {
+            border: 1px solid #30363d;
+            border-radius: 10px;
+            padding: 20px;
+            background: #161b22;
+            margin-bottom: 20px;
+        }
+        .section h2 {
+            margin: 0 0 16px;
+            color: #58a6ff;
+        }
+        .btn {
+            background: linear-gradient(135deg, #1f6feb, #58a6ff);
+            border: 1px solid rgba(88,166,255,0.3);
+            border-radius: 6px;
+            color: #f0f6fc;
+            font-size: 14px;
+            font-weight: 600;
+            padding: 10px 20px;
+            cursor: pointer;
+            margin: 8px 8px 8px 0;
+            transition: all 0.15s ease;
+        }
+        .btn:hover {
+            background: linear-gradient(135deg, #2563eb, #60a5fa);
+            transform: translateY(-1px);
+        }
+        .btn:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+        }
+        canvas {
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            margin: 10px 0;
+            max-width: 100%;
+        }
+        .debug-output {
+            background: #0f1622;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 16px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+        .status {
+            padding: 12px;
+            border-radius: 6px;
+            margin: 12px 0;
+        }
+        .status.success {
+            background: rgba(46,160,67,0.1);
+            border: 1px solid rgba(46,160,67,0.3);
+            color: #2ea043;
+        }
+        .status.error {
+            background: rgba(248,81,73,0.1);
+            border: 1px solid rgba(248,81,73,0.3);
+            color: #f85149;
+        }
+        .status.info {
+            background: rgba(88,166,255,0.1);
+            border: 1px solid rgba(88,166,255,0.3);
+            color: #58a6ff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Steganography Debug Test</h1>
+        <p>This tool helps debug the steganography embedding and extraction process by using the exact same algorithms.</p>
+
+        <div class="section">
+            <h2>Step 1: Create Test Image with Embedded Data</h2>
+            <button id="createTestBtn" class="btn">Create Test Image</button>
+            <canvas id="testCanvas" width="400" height="200"></canvas>
+            <div id="embedStatus"></div>
+            <div id="embedDebug" class="debug-output"></div>
+        </div>
+
+        <div class="section">
+            <h2>Step 2: Extract Data from Test Image</h2>
+            <button id="extractTestBtn" class="btn" disabled>Extract PII Data</button>
+            <div id="extractStatus"></div>
+            <div id="extractDebug" class="debug-output"></div>
+            <div id="extractResults"></div>
+        </div>
+
+        <div class="section">
+            <h2>Step 3: Test with External Image</h2>
+            <input type="file" id="fileInput" accept="image/*">
+            <button id="extractFileBtn" class="btn" disabled>Extract from File</button>
+            <canvas id="fileCanvas" width="400" height="200" style="display: none;"></canvas>
+            <div id="fileStatus"></div>
+            <div id="fileDebug" class="debug-output"></div>
+        </div>
+    </div>
+
+    <script>
+        // Import the exact same steganography implementation
+        const STEGO_CONFIG = {
+            MAGIC_HEADER: "PG_PII_",
+            VERSION: "v1.0",
+            BITS_PER_CHANNEL: 2,
+            CHANNELS: ['r', 'g', 'b'],
+        };
+
+        class DebugLSBSteganography {
+            constructor() {
+                this.debugLog = [];
+            }
+
+            log(message) {
+                const timestamp = new Date().toLocaleTimeString();
+                const logMessage = `[${timestamp}] ${message}`;
+                this.debugLog.push(logMessage);
+                console.log(logMessage);
+            }
+
+            getDebugLog() {
+                return this.debugLog.join('\n');
+            }
+
+            clearDebugLog() {
+                this.debugLog = [];
+            }
+
+            generateImageKey(imageData) {
+                let hash = 0;
+                const sample = imageData.slice(0, 1000);
+                for (let i = 0; i < sample.length; i++) {
+                    const char = sample[i];
+                    hash = ((hash << 5) - hash) + char;
+                    hash = hash & hash;
+                }
+                return Math.abs(hash).toString(36).padStart(8, '0');
+            }
+
+            stringToBinary(str) {
+                return str.split('').map(char => 
+                    char.charCodeAt(0).toString(2).padStart(8, '0')
+                ).join('');
+            }
+
+            binaryToString(binary) {
+                const bytes = binary.match(/.{8}/g) || [];
+                return bytes.map(byte => String.fromCharCode(parseInt(byte, 2))).join('');
+            }
+
+            preparePIIData(piiFindings) {
+                const data = {
+                    header: STEGO_CONFIG.MAGIC_HEADER,
+                    version: STEGO_CONFIG.VERSION,
+                    timestamp: Date.now(),
+                    pii: piiFindings.map(finding => ({
+                        id: finding.id,
+                        text: finding.text,
+                        label: finding.label,
+                        bbox: finding.bbox,
+                        enabled: finding.enabled
+                    }))
+                };
+
+                const jsonString = JSON.stringify(data);
+                const binaryData = this.stringToBinary(jsonString);
+                const lengthBinary = jsonString.length.toString(2).padStart(32, '0');
+                
+                this.log(`JSON string: ${jsonString}`);
+                this.log(`JSON length: ${jsonString.length}`);
+                this.log(`Length binary: ${lengthBinary}`);
+                this.log(`Binary data length: ${binaryData.length}`);
+                
+                return lengthBinary + binaryData;
+            }
+
+            async embedPIIIntoImage(canvas, piiFindings) {
+                this.clearDebugLog();
+                this.log('🔒 Starting LSB steganography embedding...');
+                
+                try {
+                    const ctx = canvas.getContext('2d');
+                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const pixels = imageData.data;
+                    
+                    const imageKey = this.generateImageKey(pixels);
+                    this.log(`🔑 Generated Image Key: ${imageKey}`);
+                    
+                    const binaryData = this.preparePIIData(piiFindings);
+                    this.log(`📦 Total binary data length: ${binaryData.length} bits`);
+                    
+                    const maxCapacity = Math.floor((pixels.length / 4) * STEGO_CONFIG.BITS_PER_CHANNEL * 3);
+                    this.log(`📊 Image capacity: ${maxCapacity} bits`);
+                    
+                    if (binaryData.length > maxCapacity) {
+                        throw new Error(`Image too small for PII data. Need ${binaryData.length} bits, have ${maxCapacity} bits capacity.`);
+                    }
+                    
+                    let dataIndex = 0;
+                    const bitsPerChannel = STEGO_CONFIG.BITS_PER_CHANNEL;
+                    const mask = (1 << bitsPerChannel) - 1;
+                    
+                    this.log(`🔧 Embedding with ${bitsPerChannel} bits per channel, mask: ${mask}`);
+                    
+                    for (let i = 0; i < pixels.length && dataIndex < binaryData.length; i += 4) {
+                        for (let channel = 0; channel < 3 && dataIndex < binaryData.length; channel++) {
+                            const pixelIndex = i + channel;
+                            
+                            if (dataIndex + bitsPerChannel <= binaryData.length) {
+                                const bitsToEmbed = binaryData.substring(dataIndex, dataIndex + bitsPerChannel);
+                                const bitsValue = parseInt(bitsToEmbed, 2);
+                                
+                                const originalValue = pixels[pixelIndex];
+                                pixels[pixelIndex] = (pixels[pixelIndex] & ~mask) | bitsValue;
+                                
+                                if (dataIndex < 64) { // Log first few operations
+                                    this.log(`Pixel[${pixelIndex}]: ${originalValue} -> ${pixels[pixelIndex]} (embedded: ${bitsToEmbed})`);
+                                }
+                                
+                                dataIndex += bitsPerChannel;
+                            }
+                        }
+                    }
+                    
+                    ctx.putImageData(imageData, 0, 0);
+                    
+                    this.log(`✅ Embedding completed: ${dataIndex} bits embedded`);
+                    
+                    return {
+                        success: true,
+                        imageKey: imageKey,
+                        bitsEmbedded: dataIndex,
+                        piiCount: piiFindings.length,
+                        message: `PII data hidden in image. Key: ${imageKey}`
+                    };
+                    
+                } catch (error) {
+                    this.log(`❌ Embedding failed: ${error.message}`);
+                    throw error;
+                }
+            }
+
+            async extractPIIFromImage(canvas) {
+                this.clearDebugLog();
+                this.log('🔍 Starting PII extraction from image...');
+                
+                try {
+                    const ctx = canvas.getContext('2d');
+                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const pixels = imageData.data;
+                    
+                    const imageKey = this.generateImageKey(pixels);
+                    this.log(`🔑 Generated Image Key: ${imageKey}`);
+                    
+                    let extractedBits = '';
+                    let dataIndex = 0;
+                    const bitsPerChannel = STEGO_CONFIG.BITS_PER_CHANNEL;
+                    const mask = (1 << bitsPerChannel) - 1;
+                    
+                    this.log(`🔧 Extracting with ${bitsPerChannel} bits per channel, mask: ${mask}`);
+                    
+                    // Extract first 32 bits for length
+                    const minBitsForLength = 32;
+                    
+                    for (let i = 0; i < pixels.length && extractedBits.length < minBitsForLength; i += 4) {
+                        for (let channel = 0; channel < 3 && extractedBits.length < minBitsForLength; channel++) {
+                            const pixelIndex = i + channel;
+                            
+                            const pixelValue = pixels[pixelIndex];
+                            const extractedValue = pixelValue & mask;
+                            const bits = extractedValue.toString(2).padStart(bitsPerChannel, '0');
+                            extractedBits += bits;
+                            
+                            if (extractedBits.length <= 64) { // Log first few operations
+                                this.log(`Pixel[${pixelIndex}]: ${pixelValue} -> extracted: ${bits} (value: ${extractedValue})`);
+                            }
+                        }
+                    }
+                    
+                    if (extractedBits.length < 32) {
+                        throw new Error('Image too small to contain steganographic data');
+                    }
+                    
+                    const lengthBinary = extractedBits.substring(0, 32);
+                    const dataLength = parseInt(lengthBinary, 2);
+                    
+                    this.log(`📏 Length binary: ${lengthBinary}`);
+                    this.log(`📏 Expected JSON string length: ${dataLength} characters`);
+                    
+                    if (dataLength <= 0 || dataLength > 50000) {
+                        throw new Error(`Invalid data length detected: ${dataLength}. This image may not contain PII data.`);
+                    }
+                    
+                    const totalBitsNeeded = 32 + (dataLength * 8);
+                    this.log(`📊 Total bits needed: ${totalBitsNeeded}`);
+                    
+                    // Extract all required bits
+                    extractedBits = '';
+                    dataIndex = 0;
+                    
+                    for (let i = 0; i < pixels.length && dataIndex < totalBitsNeeded; i += 4) {
+                        for (let channel = 0; channel < 3 && dataIndex < totalBitsNeeded; channel++) {
+                            const pixelIndex = i + channel;
+                            
+                            if (dataIndex + bitsPerChannel <= totalBitsNeeded) {
+                                const pixelValue = pixels[pixelIndex];
+                                const extractedValue = pixelValue & mask;
+                                const bits = extractedValue.toString(2).padStart(bitsPerChannel, '0');
+                                extractedBits += bits;
+                                dataIndex += bitsPerChannel;
+                            }
+                        }
+                    }
+                    
+                    this.log(`📦 Total bits extracted: ${extractedBits.length}`);
+                    
+                    const jsonBinary = extractedBits.substring(32, 32 + (dataLength * 8));
+                    const jsonString = this.binaryToString(jsonBinary);
+                    
+                    this.log(`📦 Extracted JSON string: ${jsonString}`);
+                    
+                    let extractedData;
+                    try {
+                        extractedData = JSON.parse(jsonString);
+                    } catch (parseError) {
+                        this.log(`❌ JSON parse error: ${parseError.message}`);
+                        throw new Error(`Failed to parse extracted data as JSON: ${parseError.message}`);
+                    }
+                    
+                    if (!extractedData.header || extractedData.header !== STEGO_CONFIG.MAGIC_HEADER) {
+                        throw new Error(`Invalid magic header. Expected "${STEGO_CONFIG.MAGIC_HEADER}", got "${extractedData.header}".`);
+                    }
+                    
+                    this.log(`✅ Extraction successful: ${extractedData.pii.length} PII records found`);
+                    
+                    return {
+                        success: true,
+                        imageKey: imageKey,
+                        data: extractedData,
+                        bitsExtracted: dataIndex,
+                        message: `Successfully extracted ${extractedData.pii.length} PII records`
+                    };
+                    
+                } catch (error) {
+                    this.log(`❌ Extraction failed: ${error.message}`);
+                    throw error;
+                }
+            }
+        }
+
+        // Global variables
+        let steganography = new DebugLSBSteganography();
+        let testCanvas = null;
+        let testData = null;
+
+        // Test PII data
+        const samplePII = [
+            {
+                id: 'test_email_1',
+                text: 'john.doe@company.com',
+                label: 'email',
+                bbox: { x0: 20, y0: 65, x1: 200, y1: 85 },
+                enabled: true
+            },
+            {
+                id: 'test_phone_1',
+                text: '+1-555-987-6543',
+                label: 'phone',
+                bbox: { x0: 20, y0: 95, x1: 180, y1: 115 },
+                enabled: true
+            }
+        ];
+
+        // DOM elements
+        const createTestBtn = document.getElementById('createTestBtn');
+        const extractTestBtn = document.getElementById('extractTestBtn');
+        const extractFileBtn = document.getElementById('extractFileBtn');
+        const fileInput = document.getElementById('fileInput');
+
+        // Create test image with embedded data
+        async function createTestImage() {
+            createTestBtn.disabled = true;
+            document.getElementById('embedStatus').innerHTML = '<div class="status info">Creating test image...</div>';
+
+            try {
+                testCanvas = document.getElementById('testCanvas');
+                const ctx = testCanvas.getContext('2d');
+                
+                // Create simple test image
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, 400, 200);
+                ctx.fillStyle = '#333333';
+                ctx.font = '16px Arial';
+                ctx.fillText('Test Image for Steganography', 20, 30);
+                ctx.fillText('Email: john.doe@company.com', 20, 60);
+                ctx.fillText('Phone: +1-555-987-6543', 20, 90);
+
+                // Embed PII data
+                const result = await steganography.embedPIIIntoImage(testCanvas, samplePII);
+                
+                document.getElementById('embedStatus').innerHTML = '<div class="status success">✅ Test image created with embedded PII data</div>';
+                document.getElementById('embedDebug').textContent = steganography.getDebugLog();
+                
+                extractTestBtn.disabled = false;
+                testData = result;
+
+            } catch (error) {
+                document.getElementById('embedStatus').innerHTML = `<div class="status error">❌ Failed to create test image: ${error.message}</div>`;
+                document.getElementById('embedDebug').textContent = steganography.getDebugLog();
+            } finally {
+                createTestBtn.disabled = false;
+            }
+        }
+
+        // Extract data from test image
+        async function extractFromTestImage() {
+            extractTestBtn.disabled = true;
+            document.getElementById('extractStatus').innerHTML = '<div class="status info">Extracting PII data...</div>';
+
+            try {
+                const result = await steganography.extractPIIFromImage(testCanvas);
+                
+                document.getElementById('extractStatus').innerHTML = '<div class="status success">✅ PII data extracted successfully</div>';
+                document.getElementById('extractDebug').textContent = steganography.getDebugLog();
+                
+                // Display results
+                let resultsHtml = '<h3>Extracted PII Data:</h3>';
+                result.data.pii.forEach((pii, index) => {
+                    resultsHtml += `<div style="margin: 10px 0; padding: 10px; background: #0f1622; border-radius: 5px;">
+                        <strong>${pii.label.toUpperCase()}:</strong> ${pii.text}
+                    </div>`;
+                });
+                document.getElementById('extractResults').innerHTML = resultsHtml;
+
+            } catch (error) {
+                document.getElementById('extractStatus').innerHTML = `<div class="status error">❌ Extraction failed: ${error.message}</div>`;
+                document.getElementById('extractDebug').textContent = steganography.getDebugLog();
+            } finally {
+                extractTestBtn.disabled = false;
+            }
+        }
+
+        // Extract from uploaded file
+        async function extractFromFile() {
+            const file = fileInput.files[0];
+            if (!file) return;
+
+            extractFileBtn.disabled = true;
+            document.getElementById('fileStatus').innerHTML = '<div class="status info">Loading and extracting from file...</div>';
+
+            try {
+                const canvas = document.getElementById('fileCanvas');
+                const ctx = canvas.getContext('2d');
+                
+                // Load image
+                const img = new Image();
+                await new Promise((resolve, reject) => {
+                    img.onload = resolve;
+                    img.onerror = reject;
+                    img.src = URL.createObjectURL(file);
+                });
+
+                canvas.width = img.naturalWidth;
+                canvas.height = img.naturalHeight;
+                canvas.style.display = 'block';
+                ctx.drawImage(img, 0, 0);
+
+                // Extract data
+                const result = await steganography.extractPIIFromImage(canvas);
+                
+                document.getElementById('fileStatus').innerHTML = '<div class="status success">✅ PII data extracted from file</div>';
+                document.getElementById('fileDebug').textContent = steganography.getDebugLog();
+
+            } catch (error) {
+                document.getElementById('fileStatus').innerHTML = `<div class="status error">❌ File extraction failed: ${error.message}</div>`;
+                document.getElementById('fileDebug').textContent = steganography.getDebugLog();
+            } finally {
+                extractFileBtn.disabled = false;
+            }
+        }
+
+        // Event listeners
+        createTestBtn.addEventListener('click', createTestImage);
+        extractTestBtn.addEventListener('click', extractFromTestImage);
+        fileInput.addEventListener('change', () => {
+            extractFileBtn.disabled = !fileInput.files[0];
+        });
+        extractFileBtn.addEventListener('click', extractFromFile);
+
+        console.log('🔍 Steganography debug test loaded');
+    </script>
+</body>
+</html>

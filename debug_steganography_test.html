@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Steganography Test</title>
+    <style>
+        body {
+            font-family: monospace;
+            padding: 20px;
+            background: #0d1117;
+            color: #c9d1d9;
+        }
+        .log {
+            background: #161b22;
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 10px 0;
+            max-height: 600px;
+            overflow-y: auto;
+        }
+        .log-entry {
+            margin: 5px 0;
+            padding: 5px;
+            border-left: 3px solid #58a6ff;
+            padding-left: 10px;
+        }
+        .error { border-left-color: #f85149; color: #f85149; }
+        .success { border-left-color: #2ea043; color: #2ea043; }
+        .info { border-left-color: #58a6ff; color: #58a6ff; }
+        button {
+            background: #1f6feb;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 10px 5px 10px 0;
+        }
+        button:hover { background: #2563eb; }
+    </style>
+</head>
+<body>
+    <h1>🔧 Debug Steganography Test</h1>
+    <button onclick="testEmbedding()">Test Embedding</button>
+    <button onclick="clearLog()">Clear Log</button>
+    <div class="log" id="log"></div>
+
+    <script>
+        const STEGO_CONFIG = {
+            MAGIC_HEADER: "PG_PII_",
+            VERSION: "v1.0",
+            BITS_PER_CHANNEL: 2,
+            CHANNELS: ['r', 'g', 'b'],
+        };
+
+        function log(message, type = 'info') {
+            const logDiv = document.getElementById('log');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logDiv.appendChild(entry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+            console.log(message);
+        }
+
+        function clearLog() {
+            document.getElementById('log').innerHTML = '';
+        }
+
+        class EmbeddedLSBSteganography {
+            constructor() {
+                log('🔧 EmbeddedLSBSteganography constructor called', 'info');
+            }
+
+            generateImageKey(imageData) {
+                let hash = 0;
+                const sample = imageData.slice(0, 1000);
+                for (let i = 0; i < sample.length; i++) {
+                    const char = sample[i];
+                    hash = ((hash << 5) - hash) + char;
+                    hash = hash & hash;
+                }
+                return Math.abs(hash).toString(36).padStart(8, '0');
+            }
+
+            stringToBinary(str) {
+                return str.split('').map(char => 
+                    char.charCodeAt(0).toString(2).padStart(8, '0')
+                ).join('');
+            }
+
+            preparePIIData(piiFindings) {
+                const data = {
+                    header: STEGO_CONFIG.MAGIC_HEADER,
+                    version: STEGO_CONFIG.VERSION,
+                    timestamp: Date.now(),
+                    pii: piiFindings.map(finding => ({
+                        id: finding.id,
+                        text: finding.text,
+                        label: finding.label,
+                        bbox: finding.bbox,
+                        enabled: finding.enabled
+                    }))
+                };
+
+                const jsonString = JSON.stringify(data);
+                const binaryData = this.stringToBinary(jsonString);
+                const lengthBinary = jsonString.length.toString(2).padStart(32, '0');
+                
+                log(`📦 Prepared PII data: ${jsonString.length} chars, ${binaryData.length} bits`, 'info');
+                
+                return lengthBinary + binaryData;
+            }
+
+            async embedPIIIntoImage(canvas, piiFindings) {
+                log(`🔧 embedPIIIntoImage called with ${piiFindings.length} findings`, 'info');
+                
+                try {
+                    log('Getting canvas context...', 'info');
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) {
+                        throw new Error('Failed to get 2D context');
+                    }
+                    log('✅ Context obtained', 'success');
+                    
+                    log('Getting image data...', 'info');
+                    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    log(`✅ Image data obtained: ${imageData.data.length} bytes`, 'success');
+                    
+                    const pixels = imageData.data;
+                    const imageKey = this.generateImageKey(pixels);
+                    log(`🔑 Image key: ${imageKey}`, 'info');
+                    
+                    const binaryData = this.preparePIIData(piiFindings);
+                    const maxCapacity = Math.floor((pixels.length / 4) * STEGO_CONFIG.BITS_PER_CHANNEL * 3);
+                    
+                    log(`📊 Capacity: ${maxCapacity} bits, Need: ${binaryData.length} bits`, 'info');
+                    
+                    if (binaryData.length > maxCapacity) {
+                        throw new Error(`Image too small. Need ${binaryData.length}, have ${maxCapacity}`);
+                    }
+                    
+                    let dataIndex = 0;
+                    const bitsPerChannel = STEGO_CONFIG.BITS_PER_CHANNEL;
+                    const mask = (1 << bitsPerChannel) - 1;
+                    
+                    log(`🔧 Starting embedding: mask=${mask}, bitsPerChannel=${bitsPerChannel}`, 'info');
+                    
+                    for (let i = 0; i < pixels.length && dataIndex < binaryData.length; i += 4) {
+                        for (let channel = 0; channel < 3 && dataIndex < binaryData.length; channel++) {
+                            const pixelIndex = i + channel;
+                            
+                            if (dataIndex + bitsPerChannel <= binaryData.length) {
+                                const bitsToEmbed = binaryData.substring(dataIndex, dataIndex + bitsPerChannel);
+                                const bitsValue = parseInt(bitsToEmbed, 2);
+                                
+                                pixels[pixelIndex] = (pixels[pixelIndex] & ~mask) | bitsValue;
+                                dataIndex += bitsPerChannel;
+                            }
+                        }
+                    }
+                    
+                    log(`✅ Embedding loop completed: ${dataIndex} bits embedded`, 'success');
+                    
+                    log('Putting image data back...', 'info');
+                    ctx.putImageData(imageData, 0, 0);
+                    log('✅ Image data put back', 'success');
+                    
+                    const result = {
+                        success: true,
+                        imageKey: imageKey,
+                        bitsEmbedded: dataIndex,
+                        piiCount: piiFindings.length,
+                        message: `PII data hidden. Key: ${imageKey}`
+                    };
+                    
+                    log(`✅ Returning result: ${JSON.stringify(result)}`, 'success');
+                    return result;
+                    
+                } catch (error) {
+                    log(`❌ Embedding failed: ${error.message}`, 'error');
+                    throw error;
+                }
+            }
+        }
+
+        async function testEmbedding() {
+            log('🚀 Starting embedding test...', 'info');
+            
+            try {
+                // Create a test canvas
+                const canvas = document.createElement('canvas');
+                canvas.width = 800;
+                canvas.height = 600;
+                const ctx = canvas.getContext('2d');
+                
+                // Fill with white
+                ctx.fillStyle = 'white';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                
+                log(`✅ Test canvas created: ${canvas.width}x${canvas.height}`, 'success');
+                
+                // Create test PII findings
+                const testFindings = [
+                    {
+                        id: 'test1',
+                        text: 'john@example.com',
+                        label: 'email',
+                        bbox: { x0: 10, y0: 20, x1: 150, y1: 35 },
+                        enabled: true
+                    },
+                    {
+                        id: 'test2',
+                        text: '1234 5678 9012',
+                        label: 'aadhaar',
+                        bbox: { x0: 10, y0: 50, x1: 150, y1: 65 },
+                        enabled: true
+                    }
+                ];
+                
+                log(`✅ Created ${testFindings.length} test findings`, 'success');
+                
+                // Create steganography instance
+                const stego = new EmbeddedLSBSteganography();
+                log('✅ Steganography instance created', 'success');
+                
+                // Embed
+                log('Calling embedPIIIntoImage...', 'info');
+                const result = await stego.embedPIIIntoImage(canvas, testFindings);
+                
+                if (result && result.success) {
+                    log(`✅ EMBEDDING SUCCESSFUL!`, 'success');
+                    log(`   Image Key: ${result.imageKey}`, 'success');
+                    log(`   Bits Embedded: ${result.bitsEmbedded}`, 'success');
+                    log(`   PII Count: ${result.piiCount}`, 'success');
+                } else {
+                    log(`❌ Embedding returned false result: ${JSON.stringify(result)}`, 'error');
+                }
+                
+            } catch (error) {
+                log(`❌ Test failed: ${error.message}`, 'error');
+                log(`   Stack: ${error.stack}`, 'error');
+            }
+        }
+
+        log('🎯 Debug test page loaded', 'info');
+    </script>
+</body>
+</html>

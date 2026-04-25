@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Features - Privacy Guard Chrome Extension</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="container">
+            <div class="nav-brand">
+                <h1>🔒 Privacy Guard</h1>
+            </div>
+            <ul class="nav-links">
+                <li><a href="/">Home</a></li>
+                <li><a href="/features">Features</a></li>
+                <li><a href="/why-us">Why Choose Us</a></li>
+                <li><a href="/api-docs">API Docs</a></li>
+                <li><a href="/extract">Extract Tool</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <!-- Features Section -->
+    <section class="features-section">
+        <div class="container">
+            <h2>🔥 Core Features</h2>
+            
+            <!-- Feature 1: PII Detection -->
+            <div class="feature-detail">
+                <h3>🔍 Real-Time PII Detection & Protection</h3>
+                <p><strong>Automatic Detection:</strong> Scans images, documents, and text for sensitive data before upload</p>
+                <p><strong>Multi-Format Support:</strong> Works with images (PNG, JPG, JPEG), PDFs, and text files</p>
+                <p><strong>Advanced OCR:</strong> Uses Tesseract.js for offline text recognition - no data sent to external servers</p>
+                <p><strong>Pattern Recognition:</strong> Detects emails, phone numbers, Aadhaar (with mandatory spacing), PAN cards, SSNs, and custom patterns</p>
+                
+                <h4>Supported PII Types:</h4>
+                <ul>
+                    <li>✅ Email addresses (<code>john@example.com</code>)</li>
+                    <li>✅ Phone numbers (<code>+91-9876543210</code>, <code>555-1234</code>)</li>
+                    <li>✅ Aadhaar numbers (<code>1234 5678 9012</code> - mandatory spaces)</li>
+                    <li>✅ PAN cards (<code>ABCDE1234F</code>)</li>
+                    <li>✅ Social Security Numbers (<code>123-45-6789</code>)</li>
+                    <li>✅ Custom regex patterns (user-configurable)</li>
+                </ul>
+            </div>
+
+            <!-- Feature 2: Redaction -->
+            <div class="feature-detail">
+                <h3>🎭 Intelligent Redaction Options</h3>
+                <ul>
+                    <li><strong>Blur Masking:</strong> Applies intelligent blur with dark tint for complete unreadability</li>
+                    <li><strong>Text Replacement:</strong> Shows <code>xxxxx</code> + last 3 characters (e.g., <code>xxxxx@example.com</code> → <code>xxxxx.com</code>)</li>
+                    <li><strong>User Control:</strong> Interactive modal lets users enable/disable masking for each detected item</li>
+                    <li><strong>Watermarking:</strong> Adds customizable watermarks (default: "For KYC only")</li>
+                    <li><strong>Adaptive Colors:</strong> Masking automatically matches document background for seamless integration</li>
+                </ul>
+            </div>
+
+            <!-- Feature 3: Steganography -->
+            <div class="feature-detail">
+                <h3>🔐 Revolutionary Steganographic Protection</h3>
+                <p><strong>World's First Browser Extension with LSB Steganography</strong></p>
+                <ul>
+                    <li><strong>Invisible Data Hiding:</strong> Original PII data hidden in image pixels using 2-bit LSB steganography</li>
+                    <li><strong>Self-Contained:</strong> No external key storage - uses image-based key generation</li>
+                    <li><strong>Lossless Recovery:</strong> Complete original data recovery with extraction tool</li>
+                    <li><strong>Military-Grade:</strong> Uses same techniques as intelligence agencies for data concealment</li>
+                </ul>
+                
+                <h4>How It Works:</h4>
+                <ol>
+                    <li><strong>Embed:</strong> Original PII hidden in least significant bits of RGB channels</li>
+                    <li><strong>Mask:</strong> Visual redaction applied for immediate privacy</li>
+                    <li><strong>Recover:</strong> Extraction tool reveals original data when needed</li>
+                    <li><strong>Verify:</strong> Image-based keys ensure data integrity</li>
+                </ol>
+            </div>
+
+            <!-- Feature 4: AI Analysis -->
+            <div class="feature-detail">
+                <h3>🤖 AI-Powered Privacy Policy Analysis</h3>
+                <ul>
+                    <li><strong>Automatic Discovery:</strong> Detects privacy policies on visited websites</li>
+                    <li><strong>Smart Analysis:</strong> Uses Google Gemini API for intelligent policy summarization</li>
+                    <li><strong>4-Point Summaries:</strong> Concise, actionable insights about data practices</li>
+                    <li><strong>Real-Time Alerts:</strong> Instant notifications about privacy concerns</li>
+                    <li><strong>Direct Access:</strong> One-click access to full privacy policies</li>
+                </ul>
+            </div>
+
+            <!-- Feature 5: File Processing -->
+            <div class="feature-detail">
+                <h3>🔄 Seamless File Processing</h3>
+                <ul>
+                    <li><strong>Automatic Interception:</strong> Catches file uploads before they leave your device</li>
+                    <li><strong>Background Processing:</strong> Works silently without interrupting workflow</li>
+                    <li><strong>Download Integration:</strong> Provides masked files ready for safe sharing</li>
+                    <li><strong>Format Preservation:</strong> Maintains original file formats when possible</li>
+                    <li><strong>Batch Processing:</strong> Handles multiple files efficiently</li>
+                </ul>
+            </div>
+
+            <!-- Technical Excellence -->
+            <div class="feature-detail">
+                <h3>🔧 Technical Excellence</h3>
+                
+                <h4>⚡ Performance Optimized</h4>
+                <ul>
+                    <li>Efficient OCR with optimized Tesseract.js configuration</li>
+                    <li>Smart caching to avoid redundant processing</li>
+                    <li>Memory management prevents browser slowdown</li>
+                    <li>Background processing maintains UI responsiveness</li>
+                </ul>
+
+                <h4>🔐 Security First Design</h4>
+                <ul>
+                    <li>Content Security Policy prevents code injection</li>
+                    <li>Shadow DOM isolation prevents style conflicts</li>
+                    <li>Encrypted message passing between components</li>
+                    <li>Minimal permission requests</li>
+                </ul>
+
+                <h4>🌐 Cross-Platform Compatibility</h4>
+                <ul>
+                    <li>Works on all Chromium-based browsers</li>
+                    <li>Responsive UI adapts to different screen sizes</li>
+                    <li>WCAG compliant interface design</li>
+                    <li>Ready for multi-language support</li>
+                </ul>
+            </div>
+
+            <!-- Use Cases -->
+            <div class="feature-detail">
+                <h3>🎯 Use Cases & Industries</h3>
+                
+                <h4>🏢 Enterprise & Business</h4>
+                <ul>
+                    <li>HR Departments: Protect employee data in recruitment documents</li>
+                    <li>Legal Firms: Redact client information in case files</li>
+                    <li>Healthcare: Secure patient data in medical documents</li>
+                    <li>Financial Services: Protect customer PII in transaction records</li>
+                </ul>
+
+                <h4>🎓 Education & Research</h4>
+                <ul>
+                    <li>Academic Institutions: Anonymize student data for research</li>
+                    <li>Survey Research: Protect participant privacy in data collection</li>
+                    <li>Publishing: Remove personal information from case studies</li>
+                </ul>
+
+                <h4>👤 Individual Users</h4>
+                <ul>
+                    <li>Job Applications: Share resumes without exposing personal details</li>
+                    <li>Social Media: Post documents without revealing sensitive info</li>
+                    <li>Online Forms: Safely submit KYC documents with privacy protection</li>
+                    <li>Digital Nomads: Secure document sharing across platforms</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- CTA Section -->
+    <section class="cta-section">
+        <div class="container">
+            <h3>Ready to Protect Your Privacy?</h3>
+            <p>Download Privacy Guard today and start protecting your sensitive data</p>
+            <a href="/" class="btn btn-primary">📥 Download Extension</a>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h4>Privacy Guard</h4>
+                    <p>Protecting your sensitive data with advanced PII detection and steganography.</p>
+                </div>
+                <div class="footer-section">
+                    <h4>Quick Links</h4>
+                    <ul>
+                        <li><a href="/features">Features</a></li>
+                        <li><a href="/why-us">Why Choose Us</a></li>
+                        <li><a href="/api-docs">API Docs</a></li>
+                        <li><a href="/extract">Extract Tool</a></li>
+                    </ul>
+                </div>
+                <div class="footer-section">
+                    <h4>Resources</h4>
+                    <ul>
+                        <li><a href="#">Privacy Policy</a></li>
+                        <li><a href="#">Terms of Service</a></li>
+                        <li><a href="#">Contact Us</a></li>
+                        <li><a href="#">FAQ</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2024 Privacy Guard. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="/js/main.js"></script>
+</body>
+</html>

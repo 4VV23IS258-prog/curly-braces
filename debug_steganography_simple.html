@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simple Steganography Debug</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f0f0f0; }
+        .test { margin: 20px 0; padding: 15px; border: 1px solid #ccc; background: white; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; cursor: pointer; }
+        canvas { border: 1px solid #000; margin: 10px 0; }
+        .result { margin: 10px 0; padding: 10px; border-radius: 5px; }
+        .success { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        .log { background: #f8f9fa; padding: 10px; font-family: monospace; font-size: 12px; max-height: 200px; overflow-y: auto; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Simple Steganography Debug</h1>
+    
+    <div class="test">
+        <h2>Test 1: Basic Embed & Extract</h2>
+        <button onclick="runBasicTest()">Run Basic Test</button>
+        <canvas id="testCanvas" width="200" height="100"></canvas>
+        <div id="basicResult"></div>
+        <div id="basicLog" class="log"></div>
+    </div>
+
+    <div class="test">
+        <h2>Test 2: Upload & Extract</h2>
+        <input type="file" id="fileInput" accept="image/*">
+        <button onclick="extractFromFile()" id="extractBtn" disabled>Extract from File</button>
+        <canvas id="fileCanvas" width="200" height="100" style="display:none;"></canvas>
+        <div id="fileResult"></div>
+        <div id="fileLog" class="log"></div>
+    </div>
+
+    <script>
+        let logs = [];
+
+        function log(message, logId = 'basicLog') {
+            const timestamp = new Date().toLocaleTimeString();
+            const logMessage = `[${timestamp}] ${message}`;
+            logs.push(logMessage);
+            document.getElementById(logId).textContent = logs.join('\n');
+            console.log(logMessage);
+        }
+
+        function clearLogs() {
+            logs = [];
+        }
+
+        // Simple steganography implementation
+        function stringToBinary(str) {
+            return str.split('').map(char => 
+                char.charCodeAt(0).toString(2).padStart(8, '0')
+            ).join('');
+        }
+
+        function binaryToString(binary) {
+            const bytes = binary.match(/.{8}/g) || [];
+            return bytes.map(byte => String.fromCharCode(parseInt(byte, 2))).join('');
+        }
+
+        function embed(canvas, text) {
+            log('🔒 Starting embed...');
+            
+            const ctx = canvas.getContext('2d');
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const pixels = imageData.data;
+            
+            // Simple data format: length (32 bits) + text
+            const binaryText = stringToBinary(text);
+            const lengthBinary = text.length.toString(2).padStart(32, '0');
+            const fullData = lengthBinary + binaryText;
+            
+            log(`Text: "${text}"`);
+            log(`Text length: ${text.length}`);
+            log(`Binary length: ${binaryText.length}`);
+            log(`Total bits: ${fullData.length}`);
+            
+            if (fullData.length > pixels.length) {
+                throw new Error(`Not enough pixels: need ${fullData.length}, have ${pixels.length}`);
+            }
+            
+            // Embed 1 bit per pixel in LSB of red channel
+            for (let i = 0; i < fullData.length; i++) {
+                const bit = parseInt(fullData[i]);
+                const pixelIndex = i * 4; // Red channel
+                pixels[pixelIndex] = (pixels[pixelIndex] & 0xFE) | bit; // Clear LSB and set new bit
+            }
+            
+            ctx.putImageData(imageData, 0, 0);
+            log(`✅ Embedded ${fullData.length} bits`);
+            
+            return fullData.length;
+        }
+
+        function extract(canvas) {
+            log('🔍 Starting extract...');
+            
+            const ctx = canvas.getContext('2d');
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const pixels = imageData.data;
+            
+            // Extract first 32 bits for length
+            let lengthBinary = '';
+            for (let i = 0; i < 32; i++) {
+                const pixelIndex = i * 4; // Red channel
+                const bit = pixels[pixelIndex] & 1; // Get LSB
+                lengthBinary += bit;
+            }
+            
+            const textLength = parseInt(lengthBinary, 2);
+            log(`Length binary: ${lengthBinary}`);
+            log(`Text length: ${textLength}`);
+            
+            if (textLength <= 0 || textLength > 1000) {
+                throw new Error(`Invalid length: ${textLength}`);
+            }
+            
+            // Extract text bits
+            let textBinary = '';
+            for (let i = 32; i < 32 + (textLength * 8); i++) {
+                const pixelIndex = i * 4; // Red channel
+                const bit = pixels[pixelIndex] & 1; // Get LSB
+                textBinary += bit;
+            }
+            
+            const extractedText = binaryToString(textBinary);
+            log(`Extracted text: "${extractedText}"`);
+            
+            return extractedText;
+        }
+
+        async function runBasicTest() {
+            clearLogs();
+            
+            try {
+                const canvas = document.getElementById('testCanvas');
+                const ctx = canvas.getContext('2d');
+                
+                // Create simple image
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, 200, 100);
+                ctx.fillStyle = '#000000';
+                ctx.font = '14px Arial';
+                ctx.fillText('Test Image', 10, 30);
+                
+                // Test data
+                const testText = 'john@example.com';
+                
+                // Embed
+                const bitsEmbedded = embed(canvas, testText);
+                
+                // Extract
+                const extractedText = extract(canvas);
+                
+                if (extractedText === testText) {
+                    document.getElementById('basicResult').innerHTML = 
+                        `<div class="result success">✅ SUCCESS: Embedded and extracted "${testText}"</div>`;
+                } else {
+                    document.getElementById('basicResult').innerHTML = 
+                        `<div class="result error">❌ MISMATCH: Expected "${testText}", got "${extractedText}"</div>`;
+                }
+                
+            } catch (error) {
+                log(`❌ Error: ${error.message}`);
+                document.getElementById('basicResult').innerHTML = 
+                    `<div class="result error">❌ ERROR: ${error.message}</div>`;
+            }
+        }
+
+        async function extractFromFile() {
+            const file = document.getElementById('fileInput').files[0];
+            if (!file) return;
+            
+            logs = [];
+            
+            try {
+                const canvas = document.getElementById('fileCanvas');
+                const ctx = canvas.getContext('2d');
+                
+                // Load image
+                const img = new Image();
+                await new Promise((resolve, reject) => {
+                    img.onload = resolve;
+                    img.onerror = reject;
+                    img.src = URL.createObjectURL(file);
+                });
+                
+                canvas.width = img.naturalWidth;
+                canvas.height = img.naturalHeight;
+                canvas.style.display = 'block';
+                ctx.drawImage(img, 0, 0);
+                
+                log(`Image loaded: ${canvas.width}x${canvas.height}`, 'fileLog');
+                
+                // Try to extract
+                const extractedText = extract(canvas);
+                
+                document.getElementById('fileResult').innerHTML = 
+                    `<div class="result success">✅ Extracted: "${extractedText}"</div>`;
+                
+            } catch (error) {
+                log(`❌ Error: ${error.message}`, 'fileLog');
+                document.getElementById('fileResult').innerHTML = 
+                    `<div class="result error">❌ ERROR: ${error.message}</div>`;
+            }
+        }
+
+        // Enable extract button when file is selected
+        document.getElementById('fileInput').addEventListener('change', function() {
+            document.getElementById('extractBtn').disabled = !this.files[0];
+        });
+
+        console.log('🔍 Simple steganography debug loaded');
+    </script>
+</body>
+</html>
